@@ -1,0 +1,258 @@
+/*
+ * The shared look, for a site's globals.css to import and build on. Every component is drawn with
+ * the tokens below, so a site changes its look by setting them in its own `@theme` block.
+ */
+@import "tailwindcss";
+
+/* Generates the Tailwind classes the library's components use. */
+@source "../dist";
+
+@theme static {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  /* Headings, buttons and prices. */
+  --font-display: var(--font-sans);
+
+  /* The brand colour: buttons, and links unless `link` is set. Text on it is `on-accent`. */
+  --color-accent: #2f56c6;
+  --color-accent-hover: color-mix(in oklab, var(--color-accent) 85%, black);
+  --color-on-accent: #ffffff;
+  --color-link: var(--color-accent);
+
+  /* Neutrals. These four have dark values too, set further down. */
+  --color-page: #ffffff;
+  --color-surface: #f4f5f7;
+  --color-ink: #1b1f27;
+  --color-ink-muted: #565e6c;
+  --color-line: #dfe2e8;
+
+  /* Roadmap labels. */
+  --color-status-new: #2c7a45;
+  --color-status-improved: #2f5fb3;
+  --color-status-coming-soon: #8d5a00;
+  --color-status-coming-later: #6a5a7d;
+
+  /* Cards and pictures; buttons and text fields. */
+  --radius-card: 1.25rem;
+  --radius-control: 0.75rem;
+
+  /* `max-w-site` for most pages, and `max-w-article` for prose. */
+  --container-site: 72rem;
+  --container-article: 46rem;
+}
+
+/*
+ * Dark values. A site can use `dark-scope` to make part of a page dark in both modes, like a
+ * black footer.
+ */
+@utility dark-scope {
+  --color-link: color-mix(in oklab, var(--color-accent) 55%, white);
+  --color-page: #14171d;
+  --color-surface: #1e222a;
+  --color-ink: #eceef2;
+  --color-ink-muted: #a6aebb;
+  --color-line: #343a46;
+  color-scheme: dark;
+}
+
+/*
+ * The site follows the visitor's light or dark mode. Put `data-color-scheme="light"` on <html> for
+ * a site that's only designed for light mode.
+ */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-color-scheme="light"], [data-color-scheme="light"] *)) {
+      @slot;
+    }
+  }
+}
+
+@layer theme {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-color-scheme="light"]) {
+      @apply dark-scope;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Next.js looks for this attribute too, to jump straight to the top of a new page. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-scroll-behavior="smooth"] {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 3px;
+  }
+}
+
+/*
+ * Prose: the text of an MDX page. In the components layer, so a Tailwind class on an element in a
+ * page always wins.
+ */
+@layer components {
+  .app-prose {
+    line-height: 1.7;
+    overflow-wrap: break-word;
+
+    /* `:where()` so that every rule below wins over this one. */
+    & :where(p, ul, ol, blockquote, pre, .table-scroll) {
+      margin-top: 1.25rem;
+    }
+
+    & :is(h2, h3, h4) {
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      scroll-margin-top: 2rem;
+      text-wrap: balance;
+    }
+
+    & h2 {
+      font-size: var(--text-2xl);
+      margin-top: 3.5rem;
+    }
+
+    & h3 {
+      font-size: var(--text-xl);
+      margin-top: 2.5rem;
+    }
+
+    & h4 {
+      font-size: var(--text-base);
+      margin-top: 2rem;
+    }
+
+    & :is(h2, h3) + *,
+    & h4 + * {
+      margin-top: 0.75rem;
+    }
+
+    & :is(ul, ol) {
+      padding-inline-start: 1.5rem;
+    }
+
+    & ul {
+      list-style: disc;
+    }
+
+    & ol {
+      list-style: decimal;
+    }
+
+    & li + li {
+      margin-top: 0.5rem;
+    }
+
+    & li > :is(ul, ol, p) {
+      margin-top: 0.5rem;
+    }
+
+    & .task-list-item {
+      list-style: none;
+      margin-inline-start: -1.5rem;
+    }
+
+    & li::marker {
+      color: var(--color-ink-muted);
+    }
+
+    & a:not([class]) {
+      color: var(--color-link);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    & strong {
+      font-weight: 600;
+    }
+
+    & blockquote {
+      border-inline-start: 3px solid var(--color-line);
+      color: var(--color-ink-muted);
+      padding-inline-start: 1rem;
+    }
+
+    & hr {
+      margin-block: 2.5rem;
+    }
+
+    /* Inline code is mostly keyboard shortcuts, so it's drawn a little like a key. */
+    & :not(pre) > code {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-line);
+      border-bottom-width: 2px;
+      border-radius: 0.375rem;
+      font-family: inherit;
+      font-size: 0.95em;
+      padding: 0.05em 0.35em;
+      white-space: break-spaces;
+    }
+
+    & pre {
+      background-color: var(--color-surface);
+      border-radius: var(--radius-card);
+      font-size: var(--text-sm);
+      overflow-x: auto;
+      padding: 1.25rem 1.5rem;
+    }
+
+    & img {
+      border-radius: var(--radius-control);
+      height: auto;
+      max-width: 100%;
+    }
+
+    & .table-scroll {
+      overflow-x: auto;
+    }
+
+    & table {
+      border-collapse: collapse;
+      text-align: start;
+      width: 100%;
+    }
+
+    & :is(th, td) {
+      border-bottom: 1px solid var(--color-line);
+      padding: 0.625rem 1.5rem 0.625rem 0;
+      text-align: start;
+      vertical-align: top;
+    }
+
+    & th {
+      font-weight: 600;
+    }
+
+    /* In a comparison table (one with ✓ cells), every column after the first is only as wide as
+       its heading, and the first takes up the rest. */
+    & table:has(.check-cell) :is(th, td):not(:first-child) {
+      text-align: center;
+      white-space: nowrap;
+      width: 1px;
+    }
+
+    & > :first-child {
+      margin-top: 0;
+    }
+  }
+}

@@ -1,0 +1,9 @@
+@import "@octopusthink/app-site/styles.css";
+
+/*
+ * The site's look. Every shared component is drawn with these tokens: see
+ * node_modules/@octopusthink/app-site/docs/theming.md for the rest of them.
+ */
+@theme {
+  --color-accent: {{accent}};
+}

@@ -1,0 +1,109 @@
+# Pages
+
+Every page is a file in `content/`, and its path is its URL. There's nothing else to wire up: pages are added to the sitemap by themselves.
+
+| File                               | URL                     |
+| ---------------------------------- | ----------------------- |
+| `content/index.tsx`                | `/`                     |
+| `content/press.tsx`                | `/press`                |
+| `content/privacy.mdx`              | `/privacy`              |
+| `content/help/index.tsx`           | `/help`                 |
+| `content/help/getting-started.mdx` | `/help/getting-started` |
+| `content/404.tsx`                  | any unknown URL         |
+
+- Files and folders that start with `_` aren't pages. Use that for components shared between pages, like `content/_components/`. Their code is still part of the site, so keep a component for something secret in `src/components/`, and import it only from a draft.
+- Two files can't have the same URL. The build stops and names them both.
+- Every page shares one JavaScript bundle, so load a big client component with `next/dynamic`.
+
+## MDX pages
+
+Use MDX for prose. The page is wrapped in the site's header and footer, with its title at the top. Pages in `content/help/` get the help layout instead: see [help.md](help.md).
+
+```mdx
+---
+title: Privacy policy
+description: What we collect, which is nothing.
+eyebrow: Legal
+updated: 2026-12-15
+---
+
+import { site } from "@/lib/site";
+
+{site.name} collects **no data** about you.
+```
+
+| Front matter  | What it's for                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`       | The page's heading, and its title in browsers and search results. Required.                                                          |
+| `description` | For search results and link previews. Without one, it's the start of the page's first paragraph.                                     |
+| `shortTitle`  | For navigation and breadcrumbs, if `title` is long.                                                                                  |
+| `eyebrow`     | A small label above the title.                                                                                                       |
+| `updated`     | When the page last changed: a date, or any text. Help pages show the date of their last commit if this isn't set. Other pages don't. |
+| `related`     | Paths of other MDX pages to link to at the end.                                                                                      |
+| `published`   | `false` for a draft. Only `npm run dev` shows it, after a reload if it's new.                                                                                    |
+
+Help pages have a few more. `app-site check` warns about anything it doesn't know, so a typo doesn't go unnoticed.
+
+### What Markdown can do
+
+- **Tables, footnotes, strikethrough and task lists** work as they do on GitHub. In a comparison table, a cell that's only `✓` becomes a check mark, and one that's only `—` is left blank.
+- **A link on a line by itself** to another page is drawn as a link to read more, with an arrow.
+- **`##` and `###` headings** can be linked to. The id comes from the text: `## How do I mute?` is `#how-do-i-mute`.
+- **`` `⇧⌘M` ``** is drawn like a key.
+- **Components** work anywhere, after an `import`. To use one in every page without importing it, add it to `src/mdx-components.tsx`.
+
+MDX is stricter than Markdown: write `\{` for a curly bracket, `\<` for a less-than sign, and `<br />` rather than `<br>`.
+
+`{site.name}` and the like also work in headings' ids, in `llms.txt`, and in a description that's taken from the page's text. They don't work in front matter. Anything else in curly brackets is left out of `llms.txt` and descriptions.
+
+## Images in MDX
+
+Put images in `public/images/` and link to them from the root:
+
+```mdx
+![The Mic Drop menu, with “Copy diagnostics” highlighted](/images/screenshots/menu@2x.png)
+```
+
+- The size is read from the file, so don't set one.
+- Name a Retina screenshot `…@2x.png`, and it's shown at half its pixel size, as it looks on screen.
+- Save a dark mode version beside it as `…-dark@2x.png`, or `…-dark.png`, and visitors in dark mode see that instead.
+- Animated WebP and GIF files are served as they are.
+- A list item that starts with an image shows the image in place of its bullet.
+
+`npm run build` makes smaller WebP copies of each image in `public/images/`, and browsers pick the one that fits.
+
+## TSX pages
+
+Use TSX for a page with its own layout. It works like a Next.js `page.tsx`: a default export, and an optional `metadata` export. It isn't wrapped in anything, so wrap it in `PageShell` for the header and footer.
+
+```tsx
+import { Container } from "@octopusthink/app-site/components";
+import type { Metadata } from "next";
+
+import { PageShell } from "@/components/page-shell";
+
+export const metadata: Metadata = {
+  title: "Press",
+  description: "Screenshots, icons and facts for writing about the app.",
+};
+
+export default function PressPage() {
+  return (
+    <PageShell intro={<p>Hello!</p>} title="Press kit" width="site">
+      <Container>…</Container>
+    </PageShell>
+  );
+}
+```
+
+The canonical URL and link previews are filled in from `title` and `description`. Anything else in `metadata` is added to them, so this is all it takes to give a page its own share image:
+
+```ts
+openGraph: { images: ["/images/press-share.png"] },
+```
+
+For an image in a component, use `<OptimizedImage>`, or `<ThemedImage>` for one with a dark version, from `@octopusthink/app-site/components`. A plain `next/image` works, but always loads the full-size original.
+
+## Pages that aren't ready
+
+List a page in `unlisted` in `src/lib/site.ts`. It still works for anyone with the link, but it's left out of the sitemap, navigation, help search and `llms.txt`, and search engines are told to skip it. This covers the pages below its URL too: `/help` covers `/help/tags`. It doesn't cover pages that are only listed under it with `parent`. To hide pages only until the app launches, use `beta.unlisted`: see [modes.md](modes.md).

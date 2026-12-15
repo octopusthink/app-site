@@ -1,0 +1,368 @@
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+
+import { installActions } from '../src/cli/actions.ts';
+import { findOtherDeploys } from '../src/cli/other-deploys.ts';
+import { findProject, type Project } from '../src/cli/project.ts';
+import { createWorkflows } from '../src/cli/workflows.ts';
+import { makeFolder } from './helpers.ts';
+
+const url = 'https://sundial.example';
+
+const standalone: Project = {
+  defaultBranch: 'main',
+  hasPackageManager: true,
+  installPath: '',
+  isInRepository: true,
+  lockfile: 'package-lock.json',
+  nodeVersionFile: '.nvmrc',
+  packageManager: 'npm',
+  path: '',
+  repoRoot: '/repo',
+  root: '/repo',
+};
+
+type Step = {
+  run?: string;
+  uses?: string;
+  with?: Record<string, string>;
+  'working-directory'?: string;
+};
+
+const read = (project: Project, extraPaths?: string[]) => {
+  const [ci, deploy] = createWorkflows({ extraPaths, project, url });
+  const { jobs, on, ...rest } = parse(deploy?.content ?? '');
+  return { ci, deploy, jobs, on, rest, steps: jobs.deploy.steps as Step[] };
+};
+
+const commands = (steps: Step[]) => steps.flatMap(({ run }) => run ?? []);
+const stepUsing = (steps: Step[], action: string) =>
+  steps.find(({ uses }) => uses?.startsWith(`${action}@`));
+
+describe('a site that’s the whole repository', () => {
+  it('is deployed by every push to main', () => {
+    const { ci, deploy, jobs, on, rest, steps } = read(standalone);
+    expect([ci?.name, deploy?.name]).toEqual(['ci.yml', 'deploy.yml']);
+    expect(on).toEqual({ push: { branches: ['main'] }, workflow_dispatch: null });
+    expect(rest.defaults).toBeUndefined();
+    expect(jobs.deploy.environment).toEqual({ name: 'production', url });
+    expect(commands(steps)).toEqual([
+      'npm ci',
+      'npm run typecheck',
+      'npm run lint',
+      'npm run build',
+    ]);
+    // Help pages get their dates from git.
+    expect(stepUsing(steps, 'actions/checkout')?.with).toMatchObject({ 'fetch-depth': 0 });
+    expect(stepUsing(steps, 'cloudflare/wrangler-action')?.with).not.toHaveProperty(
+      'workingDirectory',
+    );
+  });
+
+  it('never deploys from a pull request', () => {
+    const { ci } = read(standalone);
+    expect(ci?.content).not.toMatch(/wrangler|secrets/);
+  });
+
+  it('works with pnpm', () => {
+    const { steps } = read({ ...standalone, lockfile: 'pnpm-lock.yaml', packageManager: 'pnpm' });
+    expect(commands(steps)[0]).toBe('pnpm install --frozen-lockfile');
+    expect(stepUsing(steps, 'pnpm/action-setup')).toBeDefined();
+    expect(stepUsing(steps, 'actions/setup-node')?.with?.cache).toBe('pnpm');
+  });
+});
+
+describe('a site in a bigger repository', () => {
+  const nested = { ...standalone, path: 'apps/website', root: '/repo/apps/website' };
+
+  it('installs from the top if it’s a workspace, like Mic Drop', () => {
+    const { deploy, on, rest, steps } = read(nested, ['Mic Drop/remote-config.json']);
+    expect(deploy?.name).toBe('website-deploy.yml');
+    expect(on.push.paths).toEqual([
+      '.github/workflows/website-deploy.yml',
+      'apps/website/**',
+      '.nvmrc',
+      'package.json',
+      'package-lock.json',
+      'Mic Drop/remote-config.json',
+    ]);
+    expect(rest.defaults.run['working-directory']).toBe('apps/website');
+    expect(steps.find(({ run }) => run === 'npm ci')?.['working-directory']).toBe('.');
+    expect(stepUsing(steps, 'cloudflare/wrangler-action')?.with?.workingDirectory).toBe(
+      'apps/website',
+    );
+  });
+
+  it('installs from its own folder if it has its own lockfile, like Turnip', () => {
+    const { on, steps } = read({ ...nested, installPath: 'apps/website' });
+    expect(on.push.paths).not.toContain('package.json');
+    expect(steps.find(({ run }) => run === 'npm ci')?.['working-directory']).toBeUndefined();
+    expect(stepUsing(steps, 'actions/setup-node')?.with?.['cache-dependency-path']).toBe(
+      'apps/website/package-lock.json',
+    );
+  });
+});
+
+it('pins every action to a commit, with its version', () => {
+  for (const packageManager of ['npm', 'pnpm'] as const) {
+    for (const { content } of createWorkflows({
+      project: { ...standalone, packageManager },
+      url,
+    })) {
+      const uses = content.split('\n').filter((line) => line.includes('uses:'));
+      expect(uses.length).toBeGreaterThan(0);
+      for (const line of uses) {
+        expect(line).toMatch(/uses: [\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+      }
+    }
+  }
+});
+
+describe('findOtherDeploys', () => {
+  const find = (path: string, steps: string, jobs = '') => {
+    const root = makeFolder({
+      'old.yml': `on: push\njobs:\n  deploy:\n    needs: test\n    steps:\n${steps}\n${jobs}`,
+    });
+    return findOtherDeploys(root, { name: '@x/website', path }, []);
+  };
+
+  it.each([
+    ['      - run: npm run deploy --workspace=@x/website'],
+    ['      - run: npm --prefix apps/website run deploy'],
+    ['      - run: cd apps/website && npx wrangler deploy'],
+    ['      - run: npx wrangler@4 deploy\n        working-directory: ./apps/website/'],
+    ['      - run: wrangler deploy -c apps/website/wrangler.jsonc'],
+    ['      - run: npx wrangler --config apps/website/wrangler.jsonc deploy'],
+    ['      - run: npx wrangler deploy --cwd apps/website'],
+    ['      - run: cd website && npx wrangler deploy\n        working-directory: apps'],
+    [
+      '      - uses: cloudflare/wrangler-action@v4\n        with: { command: deploy -c apps/website/wrangler.jsonc }',
+    ],
+    [
+      '      - uses: cloudflare/wrangler-action@v4\n        with: { workingDirectory: apps/website }',
+    ],
+  ])('recognises %s', (steps) => {
+    expect(find('apps/website', steps)).toEqual([
+      { isOnlyThis: true, jobs: ['deploy'], name: 'old.yml' },
+    ]);
+  });
+
+  it.each([
+    ['another folder', '      - run: npx wrangler deploy\n        working-directory: apps/api'],
+    ['another script', '      - run: cd apps/website && npm run deploy:push-service'],
+    ['a dry run', '      - run: cd apps/website && npx wrangler deploy --dry-run'],
+    ['another command', '      - run: cd apps/website && npx wrangler types'],
+  ])('ignores %s', (_, steps) => {
+    expect(find('apps/website', steps)).toEqual([]);
+  });
+
+  it('counts the jobs a deploy needs as part of it', () => {
+    const test = '  test:\n    steps:\n      - run: npm test';
+    const other = '  nightly:\n    steps:\n      - run: npm run report';
+    expect(find('', '      - run: npx wrangler deploy', test)[0]?.isOnlyThis).toBe(true);
+    expect(find('', '      - run: npx wrangler deploy', `${test}\n${other}`)[0]?.isOnlyThis).toBe(
+      false,
+    );
+  });
+});
+
+describe('installActions', () => {
+  const SITE = `export const site = { name: 'Sundial', url: '${url}' };`;
+
+  // A repository with a site in `path`.
+  const makeRepository = (path: string, files: Record<string, string> = {}) => {
+    const repo = makeFolder({
+      [join(path, 'package.json')]: '{"type":"module"}',
+      [join(path, 'package-lock.json')]: '{}',
+      [join(path, 'src/lib/site.ts')]: SITE,
+      ...files,
+    });
+    execFileSync('git', ['init', '-q'], { cwd: repo });
+    return { repo, root: join(repo, path), workflows: join(repo, '.github/workflows') };
+  };
+
+  it('adds them, then leaves them alone until there’s something new', async () => {
+    const { root, workflows } = makeRepository('');
+    await installActions({ root });
+    const deploy = readFileSync(join(workflows, 'deploy.yml'), 'utf8');
+    expect(deploy).toMatch(/^# Made by @octopusthink\/app-site/);
+    expect(await installActions({ check: true, root })).toBe(true);
+
+    // A new version of this package that changed nothing.
+    const older = deploy.replace(/app-site [\d.]+/, 'app-site 0.0.1');
+    writeFileSync(join(workflows, 'deploy.yml'), older);
+    await installActions({ root });
+    expect(readFileSync(join(workflows, 'deploy.yml'), 'utf8')).toBe(older);
+  });
+
+  it('doesn’t mind a formatter changing quotes and spacing', async () => {
+    const { root, workflows } = makeRepository('');
+    await installActions({ root });
+    const file = join(workflows, 'ci.yml');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('name: CI', "name:  'CI'"));
+    expect(await installActions({ check: true, root })).toBe(true);
+  });
+
+  it('won’t overwrite edits, unless it’s told to', async () => {
+    const { root, workflows } = makeRepository('');
+    await installActions({ root });
+    const file = join(workflows, 'ci.yml');
+    const original = readFileSync(file, 'utf8');
+    writeFileSync(file, `${original}\n# Mine\n`);
+    await expect(installActions({ root })).rejects.toThrow(/has been edited/);
+    await installActions({ force: true, root });
+    expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+
+  it('stops if another workflow deploys the same site, but not another folder', async () => {
+    const other = (folder: string) => `jobs:
+  deploy:
+    steps:
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          workingDirectory: ${folder}
+`;
+    const { root, workflows } = makeRepository('apps/website', {
+      '.github/workflows/api-deploy.yml': other('apps/api'),
+      '.github/workflows/deploy-website.yml': other('apps/website'),
+    });
+    await expect(installActions({ root })).rejects.toThrow(/deploy-website\.yml/);
+    expect(existsSync(join(workflows, 'website-deploy.yml'))).toBe(false);
+
+    await installActions({ replace: true, root });
+    expect(readdirSync(workflows).sort()).toEqual([
+      'api-deploy.yml',
+      'website-ci.yml',
+      'website-deploy.yml',
+    ]);
+  });
+
+  it('won’t delete a workflow that does something else too', async () => {
+    const { root, workflows } = makeRepository('apps/website', {
+      '.github/workflows/everything.yml': `jobs:
+  website:
+    steps:
+      - run: npm run lint
+        working-directory: apps/website
+      - run: cd apps/website && npx wrangler deploy
+  api:
+    steps:
+      - uses: cloudflare/wrangler-action@v4
+        with: { workingDirectory: apps/api }
+`,
+    });
+    await expect(installActions({ replace: true, root })).rejects.toThrow(
+      /everything\.yml: website/,
+    );
+    expect(existsSync(join(workflows, 'everything.yml'))).toBe(true);
+  });
+
+  it.each([
+    [
+      'runs for pull requests',
+      `on: [push, pull_request]
+jobs:
+  test:
+    steps: [{ run: npm test }]
+  deploy:
+    needs: test
+    steps: [{ run: npx wrangler deploy }]`,
+    ],
+    [
+      'publishes something',
+      `on: push
+jobs:
+  deploy:
+    steps: [{ run: npx wrangler deploy }, { uses: softprops/action-gh-release@v2 }]`,
+    ],
+  ])('won’t delete a workflow that %s', async (_, content) => {
+    const { root, workflows } = makeRepository('', { '.github/workflows/main.yml': content });
+    await expect(installActions({ replace: true, root })).rejects.toThrow(/main\.yml: deploy/);
+    expect(existsSync(join(workflows, 'main.yml'))).toBe(true);
+  });
+
+  it('never takes another site’s workflows, and keeps its own names when that site goes', async () => {
+    const { repo, root } = makeRepository('apps/website', {
+      'website/package.json': '{"type":"module"}',
+      'website/package-lock.json': '{}',
+      'website/src/lib/site.ts': SITE,
+    });
+    const second = join(repo, 'website');
+    const workflows = join(repo, '.github/workflows');
+    await installActions({ root });
+    await installActions({ root: second });
+    const ownerOf = (name: string) =>
+      parse(readFileSync(join(workflows, name), 'utf8')).defaults.run['working-directory'];
+    expect(ownerOf('website-deploy.yml')).toBe('apps/website');
+    expect(ownerOf('website-2-deploy.yml')).toBe('website');
+
+    rmSync(root, { recursive: true });
+    expect(await installActions({ check: true, root: second })).toBe(true);
+    await installActions({ root: second });
+    expect(ownerOf('website-2-deploy.yml')).toBe('website');
+  });
+
+  it('gives a second site with the same folder name workflows of its own', async () => {
+    const { repo, root } = makeRepository('apps/sundial/website', {
+      'apps/moon/website/package.json': '{"type":"module"}',
+      'apps/moon/website/package-lock.json': '{}',
+      'apps/moon/website/src/lib/site.ts': SITE,
+    });
+    await installActions({ root });
+    await installActions({ root: join(repo, 'apps/moon/website') });
+    const workflows = join(repo, '.github/workflows');
+    expect(readdirSync(workflows).sort()).toEqual([
+      'moon-website-ci.yml',
+      'moon-website-deploy.yml',
+      'website-ci.yml',
+      'website-deploy.yml',
+    ]);
+    const moon = parse(readFileSync(join(workflows, 'moon-website-deploy.yml'), 'utf8'));
+    expect(moon.name).toBe('Moon website deploy');
+    expect(moon.concurrency.group).toBe('moon-website-production');
+    expect(await installActions({ check: true, root })).toBe(true);
+    expect(await installActions({ check: true, root: join(repo, 'apps/moon/website') })).toBe(true);
+  });
+
+  it('stops if the repository’s Node can’t run this', async () => {
+    const { root } = makeRepository('', { '.nvmrc': 'v22.16.0\n' });
+    await expect(installActions({ root })).rejects.toThrow(/too old/);
+    writeFileSync(join(root, '.nvmrc'), '22\n');
+    expect(await installActions({ root })).toBe(true);
+  });
+
+  it('deploys a new repository’s own main branch', () => {
+    const { root } = makeRepository('');
+    execFileSync('git', ['symbolic-ref', 'HEAD', 'refs/heads/master'], { cwd: root });
+    expect(findProject(root).defaultBranch).toBe('master');
+  });
+
+  it('finds a site through a linked folder', () => {
+    const { repo } = makeRepository('apps/website');
+    const links = makeFolder({});
+    symlinkSync(repo, join(links, 'linked'));
+    const project = findProject(join(links, 'linked/apps/website'));
+    expect(project).toMatchObject({
+      installPath: 'apps/website',
+      path: 'apps/website',
+      repoRoot: join(links, 'linked'),
+    });
+  });
+
+  it('says when a package manager isn’t supported', () => {
+    const { root } = makeRepository('apps/website', { 'yarn.lock': '' });
+    mkdirSync(join(root, 'nested'), { recursive: true });
+    expect(() => findProject(root)).toThrow(/yarn\.lock/);
+  });
+});

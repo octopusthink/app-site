@@ -1,0 +1,25 @@
+# dependencies
+node_modules
+
+# next.js
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+
+# resized images, made by `app-site build`
+public/**/generated-images/
+public/images/next-image-export-optimizer-hashes.json
+
+# cloudflare
+.wrangler
+.dev.vars
+
+# env
+.env
+.env.*
+
+# misc
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*

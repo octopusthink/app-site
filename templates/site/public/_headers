@@ -1,0 +1,16 @@
+# Headers for Cloudflare to serve each file with.
+# Docs: https://developers.cloudflare.com/workers/static-assets/headers/
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Next.js puts a hash of each file's contents in its name, so these never change.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Images keep their names when they're edited, so check for a new one each day.
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

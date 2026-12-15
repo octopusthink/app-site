@@ -1,0 +1,13 @@
+# The GitHub Actions that `app-site actions` puts in a site's workflows, pinned to
+# the commit of a release. Nothing runs this file: it's an action so that
+# Dependabot keeps it up to date. Sites get its versions from the next release.
+name: Pinned actions
+description: The versions of the actions in sites' workflows
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+    - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

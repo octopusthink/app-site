@@ -1,0 +1,17 @@
+{
+  "extends": "@octopusthink/app-site/tsconfig",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@content/*": ["./content/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", "out", ".wrangler"]
+}

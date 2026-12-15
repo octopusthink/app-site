@@ -1,0 +1,6 @@
+# Redirects for Cloudflare to serve.
+# Docs: https://developers.cloudflare.com/workers/static-assets/redirects/
+# Format: [path on this site] [destination] [status]
+#
+# /download-on-the-app-store, /download, and the beta's link are added by the
+# build, from src/lib/site.ts. Add one here to send it somewhere else.
