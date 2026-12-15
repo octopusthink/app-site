@@ -198,13 +198,19 @@ describe('findBrokenLinks', () => {
   });
 });
 
-it('fits a long name and tagline on the share image', async () => {
+it('makes a share image however long the name and tagline are, with any fonts', async () => {
   const root = makeFolder({ 'brand/.gitkeep': '' });
   await makePlaceholderIcon(join(root, 'brand/app-icon.png'), 'S', '#2f56c6');
-  await makeIcons(root, { ...site, name: 'A'.repeat(40), tagline: 'So many words. '.repeat(15) });
-  await expect(makeIcons(root, { ...site, tagline: 'Far too long. '.repeat(90) })).rejects.toThrow(
-    /too long to fit/,
-  );
+
+  for (const [name, tagline] of [
+    ['A Fairly Long Name for an App', 'So many words. '.repeat(15)],
+    // One word that's too long for a line at any size, and far more text than there's room for.
+    ['A'.repeat(200), 'Far too long. '.repeat(200)],
+  ] as const) {
+    await makeIcons(root, { ...site, name, tagline });
+    const image = sharp(join(root, 'public/opengraph-image.png'));
+    expect(await image.metadata()).toMatchObject({ height: 630, width: 1200 });
+  }
 });
 
 describe('matchesWorkspaces', () => {

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import sharp, { type Sharp } from 'sharp';
 
 import type { Site } from '../site.ts';
-import { CliError, success } from './output.ts';
+import { CliError, success, warn } from './output.ts';
 import { loadSite } from './project.ts';
 
 export const APP_ICON = 'brand/app-icon.png';
@@ -60,9 +60,19 @@ const toIco = (images: { png: Buffer; size: number }[]) => {
 const escapeMarkup = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-type TextStyle = { colour: string; isBold?: boolean; size: number; width: number };
+type TextStyle = {
+  colour: string;
+  isBold?: boolean;
+  size: number;
+  width: number;
+  /** `word-char` breaks a word that's too long for a line by itself. */
+  wrap?: 'word' | 'word-char';
+};
 
-const drawText = async (text: string, { colour, isBold = false, size, width }: TextStyle) => {
+const drawText = async (
+  text: string,
+  { colour, isBold = false, size, width, wrap = 'word' }: TextStyle,
+) => {
   const { data, info } = await sharp({
     text: {
       dpi: 72,
@@ -70,7 +80,7 @@ const drawText = async (text: string, { colour, isBold = false, size, width }: T
       rgba: true,
       text: `<span foreground="${colour}" weight="${isBold ? 'bold' : 'normal'}">${escapeMarkup(text)}</span>`,
       width,
-      wrap: 'word',
+      wrap,
     },
   })
     .png()
@@ -80,7 +90,8 @@ const drawText = async (text: string, { colour, isBold = false, size, width }: T
 
 const MIN_TEXT_SIZE = 20;
 
-// Draws text at the biggest size, up to `size`, that fits in the width and height.
+// Draws text at the biggest size, up to `size`, that fits in the width and height. How much fits
+// depends on the computer's fonts, so text that's too long is cut short rather than refused.
 const fitText = async (text: string, style: TextStyle, maxHeight: number) => {
   for (let { size } = style; size >= MIN_TEXT_SIZE; size = Math.floor(size * 0.85)) {
     const drawn = await drawText(text, { ...style, size });
@@ -88,7 +99,18 @@ const fitText = async (text: string, style: TextStyle, maxHeight: number) => {
       return drawn;
     }
   }
-  throw new CliError(`“${text.slice(0, 40)}…” is too long to fit on the share image.`);
+
+  const smallest: TextStyle = { ...style, size: MIN_TEXT_SIZE, wrap: 'word-char' };
+  let drawn = await drawText(text, smallest);
+  if (drawn.height > maxHeight) {
+    warn(`“${text.slice(0, 40)}…” is too long to fit on the share image, so it's cut short there.`);
+  }
+  for (let { length } = text; drawn.height > maxHeight; ) {
+    // As much of it as there's room for, going by how far it went over.
+    length = Math.floor(length * (maxHeight / drawn.height) * 0.95);
+    drawn = await drawText(`${text.slice(0, length).trimEnd()}…`, smallest);
+  }
+  return drawn;
 };
 
 // The app's icon, name and tagline, on the icon's own colour.
