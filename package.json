@@ -1,0 +1,110 @@
+{
+  "name": "@octopusthink/app-site",
+  "version": "0.1.0",
+  "description": "The shared website kit for Octopus Think’s apps: help pages with search, a version for each phase of a release, Cloudflare deploys, and a command to start a new site.",
+  "keywords": [
+    "nextjs",
+    "cloudflare",
+    "mdx",
+    "app-store",
+    "help-center",
+    "scaffold"
+  ],
+  "license": "MIT",
+  "author": "Octopus Think",
+  "homepage": "https://github.com/octopusthink/octo-app-site#readme",
+  "bugs": {
+    "url": "https://github.com/octopusthink/octo-app-site/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/octopusthink/octo-app-site.git"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "bin": {
+    "app-site": "dist/cli/index.js"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./components": "./dist/components/index.js",
+    "./server": "./dist/server/index.js",
+    "./mdx": "./dist/mdx/components.js",
+    "./next": "./dist/next.js",
+    "./styles.css": "./styles/app-site.css",
+    "./biome": "./config/site-biome.json",
+    "./tsconfig": "./config/site-tsconfig.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "config",
+    "dist",
+    "docs",
+    "styles",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "format": "biome check --write .",
+    "lint": "biome check .",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test",
+    "test": "vitest run",
+    "test:e2e": "node test/e2e/run.ts",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@mdx-js/loader": "^3.1.1",
+    "@next/mdx": "^16.5.1",
+    "@types/mdast": "^4.0.4",
+    "github-slugger": "^2.0.0",
+    "gray-matter": "^4.0.3",
+    "jsonc-parser": "^3.3.1",
+    "locale-currency": "^1.1.0",
+    "mdast-util-to-string": "^4.0.0",
+    "next-image-export-optimizer": "^1.21.2",
+    "pagefind": "^1.6.0",
+    "remark-frontmatter": "^5.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
+    "remark-stringify": "^11.0.0",
+    "sharp": "^0.35.6",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0",
+    "yaml": "^2.8.1"
+  },
+  "peerDependencies": {
+    "next": "^16.4.6",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "mdast-util-mdx": "^3.0.0",
+    "mdast-util-to-hast": "^13.2.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}

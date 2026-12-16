@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "{{workerName}}",
+  "compatibility_date": "{{date}}",
+
+  // There's no Worker code: Cloudflare serves ./out directly, which is free.
+  // Run `app-site add-worker` if the site ever needs an API.
+  "assets": {
+    "directory": "./out",
+    // Serve /help/foo from out/help/foo.html.
+    "html_handling": "auto-trailing-slash",
+    // Serve out/404.html, with a 404 status, for unknown URLs.
+    "not_found_handling": "404-page"
+  },
+
+  // The domain must be an active zone in the Cloudflare account, with no other
+  // A, AAAA or CNAME record for it: the first deploy makes the DNS record. To
+  // try a deploy before then, comment out `routes` and set `workers_dev` to
+  // true.
+  "routes": [
+    {
+      "pattern": "{{domain}}",
+      "custom_domain": true
+    }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

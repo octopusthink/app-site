@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # This repository's workflows, and the actions the package puts in sites' workflows.
+  - package-ecosystem: github-actions
+    directories: [/, /templates/pinned-actions]
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      minor:
+        update-types: [minor, patch]
