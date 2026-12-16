@@ -44,7 +44,7 @@ In `src/app/layout.tsx`, use `rootMetadata(site)`.
 
 ## 4. Icons
 
-`rootMetadata()` looks for the icons and share image that [`app-site icons`](theming.md#icons-and-the-share-image) makes in `public/`. Save the app's icon as `brand/app-icon.png`, and a favicon that's an SVG as `brand/favicon.svg`. Run `npx app-site icons`, then delete the old ones, including `icon`, `apple-icon` and `opengraph-image` files in `src/app/`. To keep the share image as it is, put it in `public/` and set `shareImage`.
+`rootMetadata()` looks for the icons and share image that [`app-site icons`](theming.md#icons-and-the-share-image) makes in `public/`. Save the app's icon as `brand/app-icon.png`, and a favicon that's an SVG as `brand/favicon.svg`. Run `npx @octopusthink/app-site icons`, then delete the old ones, including `icon`, `apple-icon` and `opengraph-image` files in `src/app/`. To keep the share image as it is, put it in `public/` and set `shareImage`.
 
 ## 5. The look
 
@@ -65,8 +65,8 @@ Use `<SmartLink>` in place of `next/link` for `site.cta`, `site.nav` and `site.f
 If the old workflows run for changes outside the site's folder, list those files in [`workflowPaths`](deploying.md#the-workflows) first. If they have steps of their own, move those into the site's `build`, `lint` or `typecheck` scripts. Then:
 
 ```bash
-npx app-site actions --force --replace
-npx app-site agents
+npx @octopusthink/app-site actions --force --replace
+npx @octopusthink/app-site agents
 ```
 
 `--force` overwrites old workflows that have the same names as the new ones, and `--replace` deletes another that does nothing but deploy the site. Check the diff. An old CI workflow with a different name is yours to delete.
@@ -80,8 +80,10 @@ Build the old and new versions, and check that nothing was lost:
 - the same heading ids in the help pages, since the apps and support emails link to them
 - the same titles, descriptions and share images. Titles are always “Page · App”, so a site that used another separator or suffix will see those change
 
-Help pages show when they were last committed, and this changes all of them. Once it's merged, add the commit to `.git-blame-ignore-revs` at the top of the repository, so that it doesn't count:
+Help pages show when they were last committed, and this changes all of them. Once it's merged, add its commits to `.git-blame-ignore-revs` at the top of the repository, so that they don't count. Do it before anything else is merged, on an up-to-date main branch, in the site's folder:
 
 ```bash
-git log -1 --format=%H >> .git-blame-ignore-revs
+git log --no-merges --format=%H "HEAD^1..HEAD" -- content >> "$(git rev-parse --show-toplevel)/.git-blame-ignore-revs"
 ```
+
+That lists the commits that changed the pages, whether the pull request was merged or squashed. The merge commit itself isn't one of them, so adding that does nothing. If the pull request was rebased onto the main branch, list its commits by hand.

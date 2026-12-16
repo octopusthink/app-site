@@ -7,7 +7,7 @@ To deploy from your own machine instead, run `npx wrangler login`, then `npm run
 ## The workflows
 
 ```bash
-npx app-site actions
+npx @octopusthink/app-site actions
 ```
 
 This adds the workflows, or updates them to the version in the installed package. Run it after updating `@octopusthink/app-site`. It works out:
@@ -20,7 +20,7 @@ This adds the workflows, or updates them to the version in the installed package
 
 The actions they use are pinned to a release's exact commit. Updates to those come with the package.
 
-It won't overwrite a workflow you've edited, or one it didn't make, unless you add `--force`. It also stops if a workflow with another name already deploys the site. Add `--replace` to delete that one. It only deletes a workflow that does nothing but deploy the site. If there's anything else in it, or it runs for pull requests too, take the site's deploy out of it yourself. `--check` only says whether the workflows are up to date.
+It won't overwrite a workflow you've edited, or one it didn't make, unless you add `--force`. It also stops if a workflow with another name already deploys the site. Add `--replace` to delete that one. It only deletes a workflow that does nothing but check, build and deploy the site, with steps it knows. If there's anything else in it, or it runs for pull requests too, take the site's deploy out of it yourself. `--check` only says whether the workflows are up to date.
 
 If the site is built from files outside its own folder, list them in its `package.json`, so that changing them deploys it too:
 
@@ -33,7 +33,7 @@ If the site is built from files outside its own folder, list them in its `packag
 For a site that [goes by the date](phases.md#going-by-the-date), the deploy workflow also runs five minutes after each phase starts, and again an hour later in case GitHub skips the first. It deploys what's on the default branch. If a check fails, the site stays as it was.
 
 - GitHub can start these runs late. If a launch has to be on time, run the workflow by hand when it's due: Actions → the deploy workflow → Run workflow.
-- Run `npx app-site actions` after changing a date. It also takes out dates that have passed. Until then they're harmless: they'd only deploy the site again a year later.
+- Run `npx @octopusthink/app-site actions` after changing a date. It also takes out dates that have passed. Until then they're harmless: they'd only deploy the site again a year later.
 - In a public repository, GitHub turns off scheduled runs after 60 days without any activity.
 
 ### Other steps
@@ -75,7 +75,7 @@ Check it with `curl -sI https://www.example.com/help | grep -iE "^(HTTP|location
 Add them to `public/_redirects`, one to a line: `/old-page /new-page 301`. Use 301 for a page that's moved for good, and 302 for a short link that might change.
 
 - The source is a path on the site. `*` matches anything, and `:splat` is what it matched.
-- Cloudflare follows a redirect even if there's a page at its source, so a page can't have the same URL as one.
+- Cloudflare follows a redirect even if there's a page at its source, so a page can't have the same URL as one, or be covered by one with a `*`.
 - The App Store and beta links [are added for you](phases.md#short-links).
 - `npm run dev` follows them too.
 
@@ -88,7 +88,7 @@ Add them to `public/_redirects`, one to a line: `/old-page /new-page 301`. Use 3
 Everything above is free and has no limits on traffic, so keep a page static if it can be. When a feature needs code to run for each request, like a form or a live number, add a Worker:
 
 ```bash
-npx app-site add-worker
+npx @octopusthink/app-site add-worker
 ```
 
 This adds `worker/index.ts`, which answers requests to `/api/*`, and points `wrangler.jsonc` at it. Everything else is still served as static files, without running it. Call it from a client component with `fetch("/api/…")`, and try it with `npm run preview`.

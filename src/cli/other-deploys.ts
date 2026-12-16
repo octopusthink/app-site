@@ -6,7 +6,12 @@ import { parse } from 'yaml';
 type Step = {
   run?: string;
   uses?: string;
-  with?: { command?: string; workingDirectory?: string };
+  with?: {
+    command?: string;
+    postCommands?: string;
+    preCommands?: string;
+    workingDirectory?: string;
+  };
   'working-directory'?: string;
 };
 
@@ -36,10 +41,32 @@ const FOLDER_FLAG = /\s(?:--workspace|-w|--filter|-F|--prefix|-C|--dir|--cwd)(?:
 const CONFIG_FLAG = /\s(?:--config|-c)(?:=|\s+)(\S+)/;
 const INSTALL_COMMAND = /^\s*(npm (ci|i|install)|pnpm (i|install)|corepack enable)\b[^&|;]*$/;
 
-// Actions that only get things ready. Any other might be the point of the workflow.
-const SETUP_ACTION = /^(actions|pnpm)\//;
+// Scripts that only check or build a site, like the ones our own workflows run.
+const CHECK_SCRIPT = /^(build|check|format|lint|test|type-?check)$/;
 
-type Command = { folder: string; isDeploy: boolean; isInstall: boolean };
+// Whether a command does nothing but run those scripts. Any flags but the site's folder are left out.
+const isCheckCommand = (text: string) => {
+  const [manager = '', ...words] = text.replace(FOLDER_FLAG, '').trim().split(/\s+/);
+  const scripts = words.filter((word) => word !== 'run' && !word.startsWith('-'));
+  return (
+    /^(npm|pnpm|yarn)$/.test(manager) &&
+    scripts.length > 0 &&
+    scripts.every((script) => CHECK_SCRIPT.test(script))
+  );
+};
+
+// Actions that only get things ready. Any other might be the point of the workflow, including some
+// of GitHub's own, like `actions/deploy-pages`.
+const SETUP_ACTION =
+  /^(actions\/(cache(\/(restore|save))?|checkout|setup-[\w-]+)|pnpm\/action-setup)@/;
+
+type Command = {
+  folder: string;
+  isDeploy: boolean;
+  isInstall: boolean;
+  /** Whether it's known to be part of checking, building or deploying a site, and nothing else. */
+  isRoutine: boolean;
+};
 
 // Each command in a step, and the folder it's about.
 const commandsIn = (step: Step, defaultFolder: string, site: SiteFolder): Command[] => {
@@ -62,6 +89,7 @@ const commandsIn = (step: Step, defaultFolder: string, site: SiteFolder): Comman
       const [, config] = CONFIG_FLAG.exec(text) ?? [];
       const named = cleanFolder(flag);
       const inCurrent = (path: string) => cleanFolder(posix.join(current || '.', path));
+      const isDeploy = DEPLOY_COMMAND.test(text) && !text.includes('--dry-run');
       return [
         {
           folder: named
@@ -71,8 +99,10 @@ const commandsIn = (step: Step, defaultFolder: string, site: SiteFolder): Comman
             : config
               ? inCurrent(posix.dirname(cleanFolder(config)))
               : current,
-          isDeploy: DEPLOY_COMMAND.test(text) && !text.includes('--dry-run'),
+          isDeploy,
           isInstall: INSTALL_COMMAND.test(text),
+          // With a pipe or the like, there's more to it.
+          isRoutine: !/[|&<>`]/.test(text) && (isDeploy || isCheckCommand(text)),
         },
       ];
     });
@@ -118,6 +148,7 @@ export const findOtherDeploys = (
       const defaults = job.defaults?.run ?? workflow.defaults?.run;
       const steps = (job.steps ?? []).map((step) => ({
         commands: commandsIn(step, defaults?.['working-directory'] ?? '', site),
+        hasExtras: Boolean(step.with?.preCommands || step.with?.postCommands),
         isSetup: SETUP_ACTION.test(step.uses ?? ''),
       }));
       return {
@@ -128,10 +159,14 @@ export const findOtherDeploys = (
         isOnlyThis:
           !job.uses &&
           steps.every(
-            ({ commands, isSetup }) =>
+            ({ commands, hasExtras, isSetup }) =>
               isSetup ||
-              (commands.length > 0 &&
-                commands.every((command) => command.isInstall || command.folder === site.path)),
+              (!hasExtras &&
+                commands.length > 0 &&
+                commands.every(
+                  ({ folder: path, isInstall, isRoutine }) =>
+                    isInstall || (isRoutine && path === site.path),
+                )),
           ),
       };
     });

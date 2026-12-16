@@ -29,7 +29,7 @@ Read the guide for a task before you start it. They're in the package's `docs` f
 - **Keep the site static.** Server actions, `cookies()`, `redirects()` in the Next.js config, and route handlers that run on each request don't work. If a feature really needs code to run on the server, add a Worker: see `deploying.md`.
 - **Link to the App Store and the beta with `<SmartLink>` or `<a>`,** not `next/link`, which loads them in the background.
 - **Don't check the phase by hand to choose a link or label.** Use `<CtaButton site={site} />` or `site.cta`. Use `site.isBeta` or `<InPhase>` to show or hide a section.
-- **Don't compare dates in a page to decide what to show.** The phase is chosen once, when the site is built. After changing a phase's date in `src/lib/site.ts`, run `npx app-site actions`.
+- **Don't compare dates in a page to decide what to show.** The phase is chosen once, when the site is built. After changing a phase's date in `src/lib/site.ts`, run `npx @octopusthink/app-site actions`.
 - **Use the design tokens** (`bg-surface`, `text-ink-muted`, `rounded-card`) and Tailwind's own scale, not one-off values like `text-[17px]`. If a value is needed twice, make it a token.
 - **Don't change a page's URL** without adding a redirect from the old one to `public/_redirects`. The apps link to help pages.
 - **Don't edit files that say they're made by `@octopusthink/app-site`,** like the workflows. Change the package instead.

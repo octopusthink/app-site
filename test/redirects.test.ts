@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checkRedirects, combineRedirects } from '../src/redirects.ts';
 
 const problems = (text: string, pages: string[] = []) =>
-  checkRedirects(text, (path) => pages.includes(path)).map(
+  checkRedirects(text, (path) => pages.includes(path), pages).map(
     ({ line, message }) => `${line}: ${message}`,
   );
 
@@ -22,6 +22,20 @@ describe('checkRedirects', () => {
     ).toEqual([]);
   });
 
+  it('accepts rules that lead to each other, but end', () => {
+    expect(
+      problems(
+        `/a /b
+/b /c/d
+/c/* /e/:splat
+/:x/f/* /g/:x/:splat
+/h/* /h.html 200
+/i //i.example`,
+        ['/help'],
+      ),
+    ).toEqual([]);
+  });
+
   it.each([
     ['https://www.example.com/* /:splat', /must be a path/],
     ['/a', /no destination/],
@@ -31,6 +45,11 @@ describe('checkRedirects', () => {
     ['/help/ /b', /there's a page there/],
     ['/a /b\n/a /c', /2: redirects \/a again/],
     [`/a /${'b'.repeat(1000)}`, /longer than 1000/],
+    ['/he* /b', /covers pages that nobody could reach: \/help\./],
+    ['/:page /b/c', /covers pages that nobody could reach: \/help\./],
+    ['/a /a?b=1', /in a loop: \/a → \/a\./],
+    ['/a /b\n/b /a', /1: .*loop: \/a → \/b → \/a\.\n2: .*loop: \/b → \/a → \/b\./],
+    ['/a/* /a/b/:splat', /in a loop: \/a\/x → \/a\/b\/x → .* → …/],
   ])('rejects %s', (text, message) => {
     expect(problems(text, ['/help']).join('\n')).toMatch(message);
   });

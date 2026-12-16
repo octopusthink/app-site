@@ -4,7 +4,7 @@
   "compatibility_date": "{{date}}",
 
   // There's no Worker code: Cloudflare serves ./out directly, which is free.
-  // Run `app-site add-worker` if the site ever needs an API.
+  // Run `npx @octopusthink/app-site add-worker` if the site ever needs an API.
   "assets": {
     "directory": "./out",
     // Serve /help/foo from out/help/foo.html.

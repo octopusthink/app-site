@@ -358,6 +358,12 @@ export const readContent = (
         message: `has "${unknownPhase}" in its \`phases\`. They can be ${SITE_PHASES.join(', ')}.`,
       });
     }
+    if (frontMatter.phases?.length === 0) {
+      report({
+        message:
+          'has an empty list of `phases`, so it would never be on the site. Name some, or take `phases` out to have it in all of them.',
+      });
+    }
     if (frontMatter.phases && !frontMatter.phases.includes(site.phase)) {
       continue;
     }

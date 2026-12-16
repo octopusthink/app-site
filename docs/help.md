@@ -50,7 +50,7 @@ A search can be linked to, for example from the app: `https://getmicdrop.com/hel
 
 ## “Last updated”
 
-The date under a help page is when its file was last committed. Set `updated` to show something else. After a commit that changes pages without changing what they say, like a reformat, add its hash to `.git-blame-ignore-revs` at the top of the repository, and it won't count. GitHub's blame view skips the commits in that file too. A page that hasn't been committed has no date, and nor does any page in a shallow clone, like a pull request's build.
+The date under a help page is when its file was last committed. Set `updated` to show something else. After a commit that changes pages without changing what they say, like a reformat, add its full hash to `.git-blame-ignore-revs` at the top of the repository, and it won't count. For a pull request that was merged with a merge commit, that's the hash of each commit in it, not of the merge. GitHub's blame view skips the commits in that file too. A page that hasn't been committed has no date, and nor does any page in a shallow clone, like a pull request's build.
 
 ## llms.txt
 

@@ -66,11 +66,13 @@ describe('front matter', () => {
       'content/c.mdx': mdx('keyword: typo'),
       'content/d.mdx': mdx('parent: help/a'),
       'content/e.mdx': mdx('related: [nowhere]'),
+      'content/f.mdx': mdx('phases: []'),
     });
     expect(issues.map(({ message, severity }) => `${severity}: ${message}`)).toEqual([
       'error: needs a `title` in its front matter.',
       "error: has `order` front matter that isn't a number.",
       'warning: has unknown front matter: `keyword`.',
+      'error: has an empty list of `phases`, so it would never be on the site. Name some, or take `phases` out to have it in all of them.',
       'error: has a `parent`, which only pages in content/help can have.',
       "error: has /nowhere in its `related` pages, but there's no page there.",
     ]);

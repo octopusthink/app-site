@@ -93,7 +93,7 @@ if (values.version) {
   console.log(packageJson.version);
 } else if (values.help || !command) {
   console.log(HELP);
-} else if (!(command in commands)) {
+} else if (!Object.hasOwn(commands, command)) {
   failure(`There's no command called "${command}".\n\n${HELP}`);
   process.exitCode = 1;
 } else {

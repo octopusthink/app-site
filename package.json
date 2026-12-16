@@ -12,13 +12,13 @@
   ],
   "license": "MIT",
   "author": "Octopus Think",
-  "homepage": "https://github.com/octopusthink/octo-app-site#readme",
+  "homepage": "https://github.com/octopusthink/app-site#readme",
   "bugs": {
-    "url": "https://github.com/octopusthink/octo-app-site/issues"
+    "url": "https://github.com/octopusthink/app-site/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/octopusthink/octo-app-site.git"
+    "url": "git+https://github.com/octopusthink/app-site.git"
   },
   "type": "module",
   "sideEffects": [

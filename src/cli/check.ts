@@ -99,7 +99,7 @@ export const findIssues = (site: Site, root: string): Issue[] => {
   ) {
     issues.push({
       file: 'src/lib/site.ts',
-      message: `uses ${site.shareImage.url} as its share image, but it isn't in ./public. Make it with \`app-site icons\`, or set \`shareImage\`.`,
+      message: `uses ${site.shareImage.url} as its share image, but it isn't in ./public. Make it with \`npx @octopusthink/app-site icons\`, or set \`shareImage\`.`,
       severity: 'error',
     });
   }
@@ -107,8 +107,21 @@ export const findIssues = (site: Site, root: string): Issue[] => {
   const ownRedirects = existsSync(join(root, REDIRECTS))
     ? readFileSync(join(root, REDIRECTS), 'utf8')
     : '';
-  for (const problem of checkRedirects(ownRedirects, hasPage)) {
+  const paths = content.pages.map(({ path }) => path);
+  for (const problem of checkRedirects(ownRedirects, hasPage, paths)) {
     issues.push({ ...problem, file: REDIRECTS, severity: 'error' });
+  }
+  // The build's own short links hide a page too. One the site defines itself is checked above.
+  const ownSources = new Set(parseRedirects(ownRedirects).map(({ source }) => source));
+  for (const { destination, source } of siteRedirects(site)) {
+    const page = content.get(source);
+    if (page && !ownSources.has(source)) {
+      issues.push({
+        file: `content/${page.file}.${page.extension}`,
+        message: `can't be reached, because the build redirects ${source} to ${destination}. Give the page another URL.`,
+        severity: 'error',
+      });
+    }
   }
   const redirects = parseRedirects(combineRedirects(ownRedirects, siteRedirects(site)));
 

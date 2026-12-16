@@ -46,7 +46,7 @@ A date and time needs its time zone, like `Z` for UTC or `-05:00`. A date alone 
 The site only changes when it's deployed, so the deploy workflow has to know the dates too. Update it after changing `phase` or a date, and commit the result:
 
 ```bash
-npx app-site actions
+npx @octopusthink/app-site actions
 ```
 
 GitHub Actions then deploys the site [as each phase starts](deploying.md#on-the-dates-of-a-release). `npm run lint` fails if the dates in the workflow are different.
@@ -184,14 +184,14 @@ The build adds these to the site's redirects, so the App Store and beta URLs are
 | `/testflight`                             | `beta.joinUrl`, if it's a TestFlight link    |
 | `/join-beta`                              | `beta.joinUrl`, if it isn't, like a download |
 
-To send one somewhere else, add it to `public/_redirects`.
+To send one somewhere else, add it to `public/_redirects`. A page can't have one of these as its URL.
 
 Link to them with `<SmartLink>` or a plain `<a>`, not `next/link`. That would load the App Store in the background as soon as the link is on screen.
 
 ## Moving to the next phase
 
 1. Add `app.appStoreUrl`, if it isn't there, and check that it opens.
-2. Set `phase`, or its date. For a date-based site, run `npx app-site actions`.
+2. Set `phase`, or its date. For a date-based site, run `npx @octopusthink/app-site actions`.
 3. Look for copy that only makes sense in an earlier phase, on every page: “free during beta”, “coming soon”, “join”, “pre-order”.
 4. Check that prices, system requirements and the help pages are right for the version that's coming.
 5. Run `npm run lint`. For a date-based site, it checks the phases that are still to come as well as the current one.

@@ -198,6 +198,36 @@ describe('findOtherDeploys', () => {
     expect(find('apps/website', steps)).toEqual([]);
   });
 
+  it('knows the steps that check and build a site', () => {
+    const steps = `      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+      - uses: actions/cache/restore@v4
+      - run: npm ci
+      - run: npm run typecheck --workspace=@x/website
+      - run: npm --prefix apps/website run lint
+      - run: npm run build -w @x/website
+      - uses: cloudflare/wrangler-action@v4
+        with: { workingDirectory: apps/website }`;
+    expect(find('apps/website', steps)[0]?.isOnlyThis).toBe(true);
+  });
+
+  it.each([
+    ['publishes a package', '      - run: npm publish'],
+    ['runs a script we don’t know', '      - run: ./notify.sh'],
+    ['runs another of the site’s scripts', '      - run: npm run build announce'],
+    ['sends output elsewhere', '      - run: npm run build | ./notify.sh'],
+    ['deploys to GitHub Pages', '      - uses: actions/deploy-pages@v4'],
+    ['runs code with GitHub’s action', '      - uses: actions/github-script@v7'],
+    [
+      'has Wrangler’s action run something too',
+      '      - uses: cloudflare/wrangler-action@v4\n        with: { postCommands: ./notify.sh }',
+    ],
+  ])('doesn’t count a workflow that also %s as only a deploy', (_, step) => {
+    expect(find('', `${step}\n      - run: npx wrangler deploy`)).toEqual([
+      { isOnlyThis: false, jobs: ['deploy'], name: 'old.yml' },
+    ]);
+  });
+
   it('counts the jobs a deploy needs as part of it', () => {
     const test = '  test:\n    steps:\n      - run: npm test';
     const other = '  nightly:\n    steps:\n      - run: npm run report';
@@ -278,7 +308,9 @@ describe('installActions', () => {
         ...site,
         phaseDates: { ...site.phaseDates, normal: '2027-01-18T12:00:00Z' },
       };
-      expect(findScheduleIssue(moved, root)?.message).toMatch(/npx app-site actions/);
+      expect(findScheduleIssue(moved, root)?.message).toMatch(
+        /npx @octopusthink\/app-site actions/,
+      );
       expect(findScheduleIssue({ ...moved, isDateBased: false }, root)).toBeNull();
     });
   });
