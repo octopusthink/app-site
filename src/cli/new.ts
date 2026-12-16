@@ -15,7 +15,8 @@ import { applyEdits, modify, parse as parseJsonc } from 'jsonc-parser';
 import { parseDocument } from 'yaml';
 
 import { escapeRegExp } from '../escape-regexp.ts';
-import { defineSite, type Platform, type SiteMode } from '../site.ts';
+import { isSitePhase, SITE_PHASES, type SitePhase } from '../phase.ts';
+import { defineSite, type Platform } from '../site.ts';
 import { installActions, requirePnpmVersion } from './actions.ts';
 import { installAgentInstructions } from './agents.ts';
 import { APP_ICON, makeIcons, makePlaceholderIcon, requireIcon } from './icons.ts';
@@ -44,11 +45,11 @@ export type NewOptions = {
   /** The app's icon, to make the site's icons from. */
   icon?: string;
   install?: boolean;
-  mode?: string;
   name?: string;
   packageManager?: string;
   /** The version of this package to use, for trying one that isn't published. */
   packageSpec?: string;
+  phase?: string;
   platforms?: string;
   tagline?: string;
   url?: string;
@@ -61,8 +62,8 @@ type Answers = {
   description: string;
   directory: string;
   email: string;
-  mode: SiteMode;
   name: string;
+  phase: SitePhase;
   platforms: Platform[];
   tagline: string;
   url: string;
@@ -93,12 +94,12 @@ const parseUrl = (value: string): string => {
   return url;
 };
 
-const parseMode = (value: string): SiteMode => {
-  const mode = value.toLowerCase();
-  if (mode !== 'beta' && mode !== 'normal') {
-    throw new CliError(`The mode is "beta" or "normal", not "${value}".`);
+const parsePhase = (value: string): SitePhase => {
+  const phase = value.toLowerCase();
+  if (!isSitePhase(phase)) {
+    throw new CliError(`The phase is one of ${SITE_PHASES.join(', ')}, not "${value}".`);
   }
-  return mode;
+  return phase;
 };
 
 type Question<T> = {
@@ -171,16 +172,16 @@ const ask = async (options: NewOptions): Promise<Answers> => {
       parse: asText,
       text: 'What is it, in a few words?',
     });
-    const mode = await answer({
+    const phase = await answer({
       fallback: 'beta',
-      flag: '--mode',
-      given: options.mode,
-      parse: parseMode,
-      text: 'Is it in beta, or on the App Store? beta/normal',
+      flag: '--phase',
+      given: options.phase,
+      parse: parsePhase,
+      text: 'Where is it in its release? beta/pre-order/launched/normal',
     });
-    // Only the one for the site's mode is needed, but the other is used if it's given.
+    // Only the one for the site's phase is needed, but the other is used if it's given.
     const betaUrl =
-      mode === 'beta' || options.betaUrl
+      phase === 'beta' || options.betaUrl
         ? await answer({
             flag: '--beta-url',
             given: options.betaUrl,
@@ -189,7 +190,7 @@ const ask = async (options: NewOptions): Promise<Answers> => {
           })
         : null;
     const appStoreUrl =
-      mode === 'normal' || options.appStoreUrl
+      phase !== 'beta' || options.appStoreUrl
         ? await answer({
             flag: '--app-store-url',
             given: options.appStoreUrl,
@@ -227,8 +228,8 @@ const ask = async (options: NewOptions): Promise<Answers> => {
         options.description?.trim() || 'TODO: what the app does for people, in a sentence or two.',
       directory,
       email,
-      mode,
       name,
+      phase,
       platforms,
       tagline,
       url,
@@ -476,8 +477,8 @@ export const createSite = async (options: NewOptions) => {
         ...(betaUrl && { beta: { joinUrl: betaUrl } }),
         description: answers.description,
         email: answers.email,
-        mode: answers.mode,
         name: answers.name,
+        phase: answers.phase,
         tagline: answers.tagline,
         url: answers.url,
       });
@@ -517,7 +518,7 @@ export const createSite = async (options: NewOptions) => {
       : '    // Add `appStoreUrl` when the app has an App Store page.',
     beta: betaUrl
       ? `  // The beta. It's safe to leave this here after launch.\n  beta: {\n    joinUrl: ${JSON.stringify(betaUrl)},\n  },`
-      : '  // To run a beta, add `beta: { joinUrl: "…" }` and set `mode` to "beta".',
+      : '  // To run a beta, add `beta: { joinUrl: "…" }` and set `phase` to "beta".',
     date: new Date().toISOString().slice(0, 10),
     branch: project.isInRepository ? project.defaultBranch : 'main',
     domain: site.domain,

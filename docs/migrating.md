@@ -15,7 +15,7 @@ Then remove what it brings with it, if the site doesn't use them directly: `gray
 
 ## 2. Configuration
 
-- **`src/lib/site.ts`**: use `defineSite()`. Keep settings of the site's own in a separate export in the same file. It can only import packages, because the command line reads it too.
+- **`src/lib/site.ts`**: use `defineSite()`. Keep settings of the site's own in a separate export in the same file. It can only import packages, because the command line reads it too. If it has launch stages of its own, use [`phase`](phases.md) for those.
 - **`next.config.ts`**: `export default withAppSite(site)`. Pass anything the site adds as the second argument.
 - **`package.json`**: set the `build` script to `app-site build`, and `lint` to `biome check . && app-site check`. Delete `scripts/check-redirects.mjs`.
 - **`tsconfig.json`**: add `"@content/*": ["./content/*"]` to `paths`.

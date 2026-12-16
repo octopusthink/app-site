@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 
 import { pinnedAction } from './pinned-actions.ts';
 import type { Project } from './project.ts';
+import type { ScheduledRun } from './schedule.ts';
 
 export type Workflow = { content: string; name: string };
 
@@ -12,6 +13,8 @@ export type WorkflowOptions = {
   project: Project;
   /** What the workflows' names start with, for a site in a bigger repository, eg. `website`. */
   prefix?: string;
+  /** When to deploy without a change, for a date-based site. */
+  schedule?: readonly ScheduledRun[];
   /** The site's address. */
   url: string;
 };
@@ -115,8 +118,16 @@ const pathFilter = (workflow: string, { extraPaths = [], project }: WorkflowOpti
   return `\n    paths:\n${paths.map((path) => `      - ${yaml(path)}`).join('\n')}`;
 };
 
+const scheduleTrigger = (runs: readonly ScheduledRun[]) =>
+  runs.length > 0
+    ? `
+  # When each phase starts, in UTC, and an hour later in case GitHub skips the first.
+  schedule:
+${runs.map(({ cron, phase }) => `    - cron: "${cron}" # ${phase}`).join('\n')}`
+    : '';
+
 export const createWorkflows = (options: WorkflowOptions): Workflow[] => {
-  const { prefix = basename(options.project.path), project, url } = options;
+  const { prefix = basename(options.project.path), project, schedule = [], url } = options;
   // A site in a bigger repository shares its workflows folder, so its files say what they're for.
   const { ci, deploy } = workflowNames(prefix);
   const title = prefix.replaceAll('-', ' ');
@@ -150,11 +161,11 @@ ${job({
     {
       content: `name: ${yaml(capitalize(`${title} deploy`.trim()))}
 
-# Deploys when a change lands on ${project.defaultBranch}, or when it's run by hand.
+# Deploys when a change lands on ${project.defaultBranch}, or when it's run by hand.${schedule.length > 0 ? '\n# Also deploys when a phase of the release starts: see `phases` in src/lib/site.ts.' : ''}
 on:
   push:
     branches: [${project.defaultBranch}]${pathFilter(deploy, options)}
-  workflow_dispatch:
+  workflow_dispatch:${scheduleTrigger(schedule)}
 
 permissions:
   contents: read

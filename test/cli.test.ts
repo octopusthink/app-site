@@ -233,8 +233,8 @@ describe('new', () => {
   const answers = {
     betaUrl: 'https://testflight.apple.com/join/ABC',
     install: false,
-    mode: 'beta',
     name: 'Sundial',
+    phase: 'beta',
     url: 'sundial.example/',
   };
 

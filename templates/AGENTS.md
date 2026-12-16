@@ -1,6 +1,6 @@
 # Working on this website
 
-This is one of Octopus Think's app websites. It's built on `@octopusthink/app-site`, which has the parts our sites share: help pages with search, beta and normal modes, metadata, the sitemap, `llms.txt`, the build, and the GitHub Actions that deploy it. It's a static Next.js site on Cloudflare's free plan.
+This is one of Octopus Think's app websites. It's built on `@octopusthink/app-site`, which has the parts our sites share: help pages with search, a version for each phase of a release, metadata, the sitemap, `llms.txt`, the build, and the GitHub Actions that deploy it. It's a static Next.js site on Cloudflare's free plan.
 
 Read the guide for a task before you start it. They're in the package's `docs` folder: `node_modules/@octopusthink/app-site/docs/`, here or at the top of the repository.
 
@@ -8,7 +8,7 @@ Read the guide for a task before you start it. They're in the package's `docs` f
 | ------------------------------------------------------- | --------------- |
 | Add or edit a page, or an image on one                  | `pages.md`      |
 | Add, move or reword a help page                         | `help.md`       |
-| Change the beta or the main button, or launch the app   | `modes.md`      |
+| Change the beta, the main button, or the release phase  | `phases.md`     |
 | Change how the site looks, its icons, or a component    | `theming.md`    |
 | Use a shared component: pricing, roadmap, FAQ, buttons  | `components.md` |
 | Change the deploy, the domain, redirects, or add an API | `deploying.md`  |
@@ -16,7 +16,7 @@ Read the guide for a task before you start it. They're in the package's `docs` f
 ## Where things are
 
 - `content/`: every page. A file's path is its URL: `content/help/tags.mdx` is `/help/tags`.
-- `src/lib/site.ts`: the app's name, links, mode and prices. Change these here, and use `site` everywhere else.
+- `src/lib/site.ts`: the app's name, links, release phase and prices. Change these here, and use `site` everywhere else.
 - `src/app/globals.css`: colours, fonts and corners, as design tokens.
 - `src/components/page-shell.tsx`: the header and footer around every page.
 - `public/_redirects` and `public/_headers`: served by Cloudflare.
@@ -28,7 +28,8 @@ Read the guide for a task before you start it. They're in the package's `docs` f
 - **Write prose as `.mdx`,** and use `.tsx` for pages with their own layout.
 - **Keep the site static.** Server actions, `cookies()`, `redirects()` in the Next.js config, and route handlers that run on each request don't work. If a feature really needs code to run on the server, add a Worker: see `deploying.md`.
 - **Link to the App Store and the beta with `<SmartLink>` or `<a>`,** not `next/link`, which loads them in the background.
-- **Don't check the mode by hand to choose a link or label.** Use `<CtaButton site={site} />` or `site.cta`. Use `site.isBeta` to show or hide a section.
+- **Don't check the phase by hand to choose a link or label.** Use `<CtaButton site={site} />` or `site.cta`. Use `site.isBeta` or `<InPhase>` to show or hide a section.
+- **Don't compare dates in a page to decide what to show.** The phase is chosen once, when the site is built. After changing a phase's date in `src/lib/site.ts`, run `npx app-site actions`.
 - **Use the design tokens** (`bg-surface`, `text-ink-muted`, `rounded-card`) and Tailwind's own scale, not one-off values like `text-[17px]`. If a value is needed twice, make it a token.
 - **Don't change a page's URL** without adding a redirect from the old one to `public/_redirects`. The apps link to help pages.
 - **Don't edit files that say they're made by `@octopusthink/app-site`,** like the workflows. Change the package instead.

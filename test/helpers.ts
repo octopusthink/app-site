@@ -9,8 +9,8 @@ export const options: SiteOptions = {
   beta: { joinUrl: 'https://testflight.apple.com/join/ABC' },
   description: 'Tells you when the light is good.',
   email: 'hi@sundial.example',
-  mode: 'normal',
   name: 'Sundial',
+  phase: 'normal',
   tagline: 'Know when the light is good',
   url: 'https://sundial.example',
 };

@@ -9,14 +9,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
-import { installActions } from '../src/cli/actions.ts';
+import { findScheduleIssue, installActions } from '../src/cli/actions.ts';
 import { findOtherDeploys } from '../src/cli/other-deploys.ts';
 import { findProject, type Project } from '../src/cli/project.ts';
+import { phaseSchedules } from '../src/cli/schedule.ts';
 import { createWorkflows } from '../src/cli/workflows.ts';
-import { makeFolder } from './helpers.ts';
+import { defineSite } from '../src/site.ts';
+import { makeFolder, options } from './helpers.ts';
 
 const url = 'https://sundial.example';
 
@@ -129,6 +131,35 @@ it('pins every action to a commit, with its version', () => {
   }
 });
 
+describe('phaseSchedules', () => {
+  const site = defineSite({
+    ...options,
+    phase: 'date-based',
+    phases: {
+      launched: { startsAt: '2026-12-31T22:58:30Z' },
+      normal: { startsAt: '2027-01-11T12:00:00+02:00' },
+    },
+  });
+  const crons = (date: string, of = site) =>
+    phaseSchedules(of, Date.parse(date)).map((runs) => runs.map(({ cron }) => cron));
+  const launched = ['4 23 31 12 *', '4 0 1 1 *'];
+  const normal = ['5 10 11 1 *', '5 11 11 1 *'];
+
+  it('runs twice after each phase starts, in UTC', () => {
+    expect(crons('2026-12-01')).toEqual([[...launched, ...normal]]);
+  });
+
+  it('leaves out a phase once both of its runs have passed, but knows what it was', () => {
+    expect(crons('2026-12-31T23:30:00Z')).toHaveLength(1);
+    expect(crons('2027-01-02')).toEqual([normal, [...launched, ...normal]]);
+    expect(crons('2027-02-01')).toEqual([[], normal, [...launched, ...normal]]);
+  });
+
+  it('is empty when the phase is set by hand', () => {
+    expect(crons('2026-12-01', { ...site, isDateBased: false })).toEqual([[]]);
+  });
+});
+
 describe('findOtherDeploys', () => {
   const find = (path: string, steps: string, jobs = '') => {
     const root = makeFolder({
@@ -204,6 +235,52 @@ describe('installActions', () => {
     writeFileSync(join(workflows, 'deploy.yml'), older);
     await installActions({ root });
     expect(readFileSync(join(workflows, 'deploy.yml'), 'utf8')).toBe(older);
+  });
+
+  describe('for a date-based site', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const dated = (normal: string) =>
+      `export const site = { isDateBased: true, name: 'Sundial', phaseDates: { launched: '2026-12-28T09:00:00Z', normal: '${normal}' }, url: '${url}' };`;
+
+    it('deploys as each phase starts, and drops dates once they’ve passed', async () => {
+      vi.setSystemTime('2026-12-01');
+      const { root, workflows } = makeRepository('', {
+        'src/lib/site.ts': dated('2027-01-11T12:00:00Z'),
+      });
+      await installActions({ root });
+      const file = join(workflows, 'deploy.yml');
+      const crons = () =>
+        parse(readFileSync(file, 'utf8')).on.schedule?.map(({ cron }: { cron: string }) => cron);
+      const normal = ['5 12 11 1 *', '5 13 11 1 *'];
+      expect(crons()).toEqual(['5 9 28 12 *', '5 10 28 12 *', ...normal]);
+
+      const { site } = await import(join(root, 'src/lib/site.ts'));
+      vi.setSystemTime('2027-01-01');
+      expect(await installActions({ check: true, root })).toBe(true);
+      expect(findScheduleIssue(site, root)).toBeNull();
+      await installActions({ root });
+      expect(crons()).toEqual(normal);
+
+      vi.setSystemTime('2027-02-01');
+      await installActions({ root });
+      expect(crons()).toBeUndefined();
+      expect(findScheduleIssue(site, root)).toBeNull();
+    });
+
+    it('says when a date has changed, but not if the phase is now set by hand', async () => {
+      vi.setSystemTime('2026-12-01');
+      const { root } = makeRepository('', { 'src/lib/site.ts': dated('2027-01-11T12:00:00Z') });
+      const { site } = await import(join(root, 'src/lib/site.ts'));
+      expect(findScheduleIssue(site, root)).toBeNull();
+      await installActions({ root });
+      const moved = {
+        ...site,
+        phaseDates: { ...site.phaseDates, normal: '2027-01-18T12:00:00Z' },
+      };
+      expect(findScheduleIssue(moved, root)?.message).toMatch(/npx app-site actions/);
+      expect(findScheduleIssue({ ...moved, isDateBased: false }, root)).toBeNull();
+    });
   });
 
   it('doesn’t mind a formatter changing quotes and spacing', async () => {

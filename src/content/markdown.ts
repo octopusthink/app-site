@@ -4,7 +4,7 @@
  */
 import GithubSlugger from 'github-slugger';
 import type { Heading, Nodes, Parents, PhrasingContent, Root } from 'mdast';
-import type {} from 'mdast-util-mdx';
+import type { MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx';
 import { toString as joinText } from 'mdast-util-to-string';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
@@ -13,6 +13,7 @@ import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 
+import { isSitePhase, SITE_PHASES, type SitePhase } from '../phase.ts';
 import type { Site } from '../site.ts';
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
@@ -23,6 +24,50 @@ const stringifier = unified()
 
 /** Parses a page's MDX (without its front matter). Throws if it isn't valid MDX. */
 export const parseMdx = (source: string): Root => parser.parse(source);
+
+/** Something that's wrong with a page, and where, in the same shape as a mistake in its MDX. */
+const problemAt = (node: Nodes, reason: string) =>
+  Object.assign(new Error(reason), { place: node.position?.start, reason });
+
+// The phases an `<InPhase>` is for. They have to be written out, because this can't run code.
+const phasesOf = (node: MdxJsxFlowElement | MdxJsxTextElement): SitePhase[] => {
+  const value = node.attributes.find(
+    (attribute) => attribute.type === 'mdxJsxAttribute' && attribute.name === 'phase',
+  )?.value;
+  const expression = typeof value === 'string' ? JSON.stringify(value) : (value?.value ?? '');
+  const isWrittenOut = /^\s*\[?(\s*(["'])[^"']*\2\s*,?)+\s*\]?\s*$/.test(expression);
+  const phases = isWrittenOut
+    ? [...expression.matchAll(/(["'])([^"']*)\1/g)].map(([, , phase]) => phase)
+    : [];
+  if (phases.length === 0 || !phases.every(isSitePhase)) {
+    throw problemAt(
+      node,
+      `<InPhase> needs a \`phase\`, like phase="beta" or phase={["launched", "normal"]}. The phases are ${SITE_PHASES.join(', ')}.`,
+    );
+  }
+  return phases;
+};
+
+/**
+ * Takes out every `<InPhase>` that's for another phase, in place. It's gone before anything else
+ * reads the page, so its text isn't in search, llms.txt or the description, and its links aren't
+ * checked. Throws if it can't tell which phase one is for.
+ */
+export const removeOtherPhases = (parent: Parents, phase: SitePhase) => {
+  parent.children = parent.children.filter((node) => {
+    if (
+      (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') &&
+      node.name === 'InPhase' &&
+      !phasesOf(node).includes(phase)
+    ) {
+      return false;
+    }
+    if ('children' in node) {
+      removeOtherPhases(node, phase);
+    }
+    return true;
+  }) as typeof parent.children;
+};
 
 // The value of an expression like `site.beta.label`, if it's text or a number.
 const siteValue = (site: Site, expression: string): string | undefined => {

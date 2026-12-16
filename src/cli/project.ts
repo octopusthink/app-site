@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import type { SitePhase } from '../phase.ts';
 import type { Site } from '../site.ts';
 import { CliError } from './output.ts';
 
@@ -174,19 +175,32 @@ const ignoreLoadingWarnings = () => {
   }) as typeof process.emitWarning;
 };
 
-/** A site's configuration, from src/lib/site.ts. */
-export const loadSite = async (root: string): Promise<Site> => {
+/** A site's configuration, from src/lib/site.ts, for the phase it's in or for another one. */
+export const loadSite = async (root: string, phase?: SitePhase): Promise<Site> => {
   requireSite(root);
   const file = join(root, SITE_FILE);
 
   ignoreLoadingWarnings();
+  const url = pathToFileURL(file);
+  const environment = process.env.SITE_PHASE;
+  if (phase) {
+    // Node only runs a file once, unless its URL is different.
+    url.searchParams.set('phase', phase);
+    process.env.SITE_PHASE = phase;
+  }
   let module: { site?: Site };
   try {
-    module = (await import(pathToFileURL(file).href)) as { site?: Site };
+    module = (await import(url.href)) as { site?: Site };
   } catch (error) {
     throw new CliError(
       `Couldn't read ${SITE_FILE}: ${(error as Error).message}\nIt can only import packages, not other files in the site.`,
     );
+  } finally {
+    if (environment === undefined) {
+      delete process.env.SITE_PHASE;
+    } else {
+      process.env.SITE_PHASE = environment;
+    }
   }
   if (!module.site) {
     throw new CliError(`${SITE_FILE} needs to export \`site\`, made with defineSite().`);

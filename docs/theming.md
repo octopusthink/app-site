@@ -120,7 +120,7 @@ export const PageShell = ({
 
 Help pages don't pass a `title`: they draw their own. `<NewsletterSignup>`, `<OtherApps>` and `<Credit>` are there to build a footer from.
 
-The main button and the links in `site.nav` can lead to the App Store or the beta. `<CtaButton>` and `<SmartLink>` handle that. Don't use `next/link` for them: see [short links](modes.md#short-links).
+The main button and the links in `site.nav` can lead to the App Store or the beta. `<CtaButton>` and `<SmartLink>` handle that. Don't use `next/link` for them: see [short links](phases.md#short-links).
 
 ## MDX pages
 

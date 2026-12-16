@@ -7,6 +7,7 @@ import { hasComponents, imagesOf, linksOf } from '../content/markdown.ts';
 import { escapeRegExp } from '../escape-regexp.ts';
 import { checkRedirects, combineRedirects, matchesRedirect, parseRedirects } from '../redirects.ts';
 import { type Site, siteRedirects } from '../site.ts';
+import { findScheduleIssue } from './actions.ts';
 import { readFragment, readWorkerPaths, safeDecode } from './links.ts';
 import { failure, log, success, warn } from './output.ts';
 import { loadSite } from './project.ts';
@@ -219,7 +220,23 @@ export const findIssues = (site: Site, root: string): Issue[] => {
 
 /** Returns whether there's nothing wrong. Warnings are only shown. */
 export const check = async (root: string): Promise<boolean> => {
-  const issues = findIssues(await loadSite(root), root);
+  const site = await loadSite(root);
+  const issues = findIssues(site, root);
+  // What's wrong in a later phase would otherwise stop the deploy on the day it starts.
+  const found = new Set(issues.map(formatIssue));
+  for (const phase of site.upcomingPhases) {
+    for (const issue of findIssues(await loadSite(root, phase), root)) {
+      const text = formatIssue(issue);
+      if (!found.has(text)) {
+        found.add(text);
+        issues.push({ ...issue, message: `${issue.message} (From the ${phase} phase.)` });
+      }
+    }
+  }
+  const scheduleIssue = findScheduleIssue(site, root);
+  if (scheduleIssue) {
+    issues.push(scheduleIssue);
+  }
   const errors = issues.filter(({ severity }) => severity === 'error');
 
   for (const issue of issues) {

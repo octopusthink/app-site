@@ -40,7 +40,8 @@ import { site } from "@/lib/site";
 | `eyebrow`     | A small label above the title.                                                                                                       |
 | `updated`     | When the page last changed: a date, or any text. Help pages show the date of their last commit if this isn't set. Other pages don't. |
 | `related`     | Paths of other MDX pages to link to at the end.                                                                                      |
-| `published`   | `false` for a draft. Only `npm run dev` shows it, after a reload if it's new.                                                                                    |
+| `published`   | `false` for a draft. Only `npm run dev` shows it, after a reload if it's new.                                                                             |
+| `phases`      | The [phases](phases.md#pages-and-text) the page is part of the site in, like `[beta]`. All of them, without this.                     |
 
 Help pages have a few more. `app-site check` warns about anything it doesn't know, so a typo doesn't go unnoticed.
 
@@ -106,4 +107,4 @@ For an image in a component, use `<OptimizedImage>`, or `<ThemedImage>` for one 
 
 ## Pages that aren't ready
 
-List a page in `unlisted` in `src/lib/site.ts`. It still works for anyone with the link, but it's left out of the sitemap, navigation, help search and `llms.txt`, and search engines are told to skip it. This covers the pages below its URL too: `/help` covers `/help/tags`. It doesn't cover pages that are only listed under it with `parent`. To hide pages only until the app launches, use `beta.unlisted`: see [modes.md](modes.md).
+List a page in `unlisted` in `src/lib/site.ts`. It still works for anyone with the link, but it's left out of the sitemap, navigation, help search and `llms.txt`, and search engines are told to skip it. This covers the pages below its URL too: `/help` covers `/help/tags`. It doesn't cover pages that are only listed under it with `parent`. To hide pages only until the app launches, use `beta.unlisted`: see [phases.md](phases.md).

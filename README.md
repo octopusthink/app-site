@@ -3,7 +3,7 @@
 The shared website kit for [Octopus Think](https://octopusthink.com)’s apps. It has what our sites have in common, so that a new one takes minutes, and an improvement to one reaches them all:
 
 - **Help pages** with search, breadcrumbs, a table of contents and structured data
-- **Beta and normal modes**: change one word when the app launches
+- **A version for each phase of a release**: beta, pre-order, launched with an initial offer, and normal, chosen by hand or by date
 - **Pages from files**, in MDX or TSX, with metadata, link previews, a sitemap and `llms.txt`
 - **Components** drawn with each site’s own colours and fonts: the header and footer, App Store buttons, newsletter sign-up, prices in local currencies, and a roadmap
 - **GitHub Actions** that check pull requests and deploy to Cloudflare’s free plan
@@ -23,7 +23,7 @@ It asks what it needs to know. To answer up front, which is how an agent should 
 npx @octopusthink/app-site new sundial.app \
   --name "Sundial" --url https://sundial.app --platforms iOS,watchOS \
   --tagline "Know when the light is good" --icon ~/Desktop/icon.png \
-  --mode beta --beta-url https://testflight.apple.com/join/ABC123
+  --phase beta --beta-url https://testflight.apple.com/join/ABC123
 ```
 
 Run it inside an app’s repository, with a folder like `apps/website`, and it fits in with what’s there: the package manager, the workspaces, and the workflows.
@@ -55,7 +55,7 @@ npx app-site agents
 
 - [Pages](docs/pages.md): adding pages, front matter and images
 - [Help pages](docs/help.md): sections, search and `llms.txt`
-- [Beta and normal mode](docs/modes.md): and launching an app
+- [Phases of a release](docs/phases.md): beta, pre-order, launch and after
 - [How the site looks](docs/theming.md): design tokens, dark mode, and using your own components
 - [Components](docs/components.md): what there is, with prices and the roadmap
 - [Deploying](docs/deploying.md): workflows, Cloudflare, redirects and Workers

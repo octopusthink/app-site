@@ -86,6 +86,9 @@ export const withAppSite =
         nextImageExportOptimizer_remoteImageCacheTTL: '31536000',
         nextImageExportOptimizer_storePicturesInWEBP: 'true',
         ...config.env,
+        // Fixes the phase for the whole build, so that a date can't change it partway through, or
+        // in a visitor's browser.
+        SITE_PHASE: site.phase,
       },
       experimental: {
         // Only offer agent-driven upgrades that fix published security problems.

@@ -4,14 +4,15 @@ From `@octopusthink/app-site/components`. These work anywhere, including in clie
 
 | Component                                            | What it is                                                               |
 | ---------------------------------------------------- | ------------------------------------------------------------------------ |
-| `<CtaButton site>`                                   | The main button, for the current [mode](modes.md)                        |
-| `<AppStoreButton site>`                              | “Download on the App Store”, or “Mac App Store” for a Mac app            |
+| `<CtaButton site>`                                   | The main button, for the current [phase](phases.md)                      |
+| `<AppStoreButton site>`                              | “Download on the App Store”, for the current phase and platform          |
 | `<ButtonLink href>`, `<Button>`                      | `variant="solid"` or `"outline"`, and `size="medium"` or `"large"`       |
 | `<SmartLink href>`                                   | A Next.js link for the site's pages, and a plain one for everything else |
 | `<Container width>`                                  | Centres its content: `"site"` wide, or `"article"` for prose             |
 | `<PageTitle>`, `<PageShell>`, `<Header>`, `<Footer>` | See [theming.md](theming.md#the-header-and-footer)                       |
 | `<NewsletterSignup>`, `<OtherApps site>`, `<Credit>` | The parts of the footer                                                  |
-| `<BetaSection site perks>`, `betaFaqs(site)`         | See [modes.md](modes.md#the-home-page-in-both-modes)                     |
+| `<BetaSection site perks>`, `betaFaqs(site)`         | See [phases.md](phases.md#the-home-page)                                 |
+| `<InPhase phase site>`                               | Shows something only in [some phases](phases.md#pages-and-text)          |
 | `<Faq items title>`                                  | Questions and answers                                                    |
 | `<PriceCard>`, `<LocalPrice prices>`                 | See below                                                                |
 | `<RoadmapGrid>`, `<RoadmapCard status title>`        | See below                                                                |

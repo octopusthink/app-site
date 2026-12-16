@@ -4,10 +4,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
+import type { Issue } from '../content/index.ts';
+import type { Site } from '../site.ts';
 import { findOtherDeploys } from './other-deploys.ts';
 import { CliError, code, log, success, warn } from './output.ts';
 import { packageJson } from './package-info.ts';
 import { findProject, isNodeTooOld, loadSite, type Project, readPackageJson } from './project.ts';
+import { phaseSchedules } from './schedule.ts';
 import { createWorkflows, workflowNames } from './workflows.ts';
 
 export type ActionsOptions = {
@@ -35,9 +38,12 @@ const withHeader = (content: string) =>
 
 ${content}`;
 
-type State = 'current' | 'edited' | 'foreign' | 'missing' | 'outdated';
+// `passed` is up to date, apart from runs for dates that have passed. They do no harm.
+type State = 'current' | 'edited' | 'foreign' | 'missing' | 'outdated' | 'passed';
 
-const stateOf = (file: string, content: string): State => {
+const isUpToDate = (state: State) => state === 'current' || state === 'passed';
+
+const stateOf = (file: string, content: string, earlier: string[]): State => {
   if (!existsSync(file)) {
     return 'missing';
   }
@@ -50,7 +56,11 @@ const stateOf = (file: string, content: string): State => {
   if (checksum(body) !== header[1]) {
     return 'edited';
   }
-  return normalize(body) === normalize(content) ? 'current' : 'outdated';
+  const matches = (other: string) => normalize(body) === normalize(other);
+  if (matches(content)) {
+    return 'current';
+  }
+  return earlier.some(matches) ? 'passed' : 'outdated';
 };
 
 type OwnWorkflow = {
@@ -105,6 +115,33 @@ export const requirePnpmVersion = ({ installPath, packageManager, repoRoot }: Pr
   }
 };
 
+/**
+ * What's wrong with when a date-based site is deployed. Only looks at a workflow this made, and lets
+ * it keep dates that have passed, so that time alone never stops a deploy.
+ */
+export const findScheduleIssue = (site: Site, root: string): Issue | null => {
+  if (!site.isDateBased) {
+    return null;
+  }
+  const { path, repoRoot } = findProject(root);
+  const folder = join(repoRoot, '.github', 'workflows');
+  const own = findOwnWorkflows(folder).find((workflow) => workflow.path === path);
+  if (!own) {
+    return null;
+  }
+  const { deploy } = workflowNames(own.prefix);
+  const { on } = parse(readFileSync(join(folder, deploy), 'utf8'));
+  const actual = ((on?.schedule ?? []) as { cron: string }[]).map(({ cron }) => cron).join();
+  return phaseSchedules(site).some((runs) => runs.map(({ cron }) => cron).join() === actual)
+    ? null
+    : {
+        file: `.github/workflows/${deploy}`,
+        message:
+          "doesn't deploy on the dates in src/lib/site.ts. Run `npx app-site actions` to update it.",
+        severity: 'error',
+      };
+};
+
 /** Returns whether the workflows are up to date. */
 export const installActions = async ({
   check = false,
@@ -124,20 +161,31 @@ export const installActions = async ({
 
   const folder = join(project.repoRoot, '.github', 'workflows');
   const own = findOwnWorkflows(folder);
-  const workflows = createWorkflows({
+  const options = {
     extraPaths: readPackageJson(root)?.['app-site']?.workflowPaths,
     prefix: choosePrefix(own, project),
     project,
     url: site.url,
-  }).map((workflow) => {
+  };
+  const [schedule, ...earlierSchedules] = phaseSchedules(site);
+  const earlier = earlierSchedules.flatMap((runs) =>
+    createWorkflows({ ...options, schedule: runs }),
+  );
+  const workflows = createWorkflows({ ...options, schedule }).map((workflow) => {
     const file = join(folder, workflow.name);
-    return { ...workflow, file, state: stateOf(file, workflow.content) };
+    const before = earlier.filter(({ name }) => name === workflow.name);
+    const state = stateOf(
+      file,
+      workflow.content,
+      before.map(({ content }) => content),
+    );
+    return { ...workflow, file, state };
   });
 
-  const outdated = workflows.filter(({ state }) => state !== 'current');
+  const outdated = workflows.filter(({ state }) => !isUpToDate(state));
   if (check) {
     for (const { name, state } of workflows) {
-      log(`.github/workflows/${name}: ${state === 'current' ? 'up to date' : state}`);
+      log(`.github/workflows/${name}: ${isUpToDate(state) ? 'up to date' : state}`);
     }
     return outdated.length === 0;
   }

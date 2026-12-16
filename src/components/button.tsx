@@ -54,8 +54,8 @@ export const Button = ({ className, size, type = 'button', variant, ...props }: 
 );
 
 /**
- * The site's main button. It leads to the beta in beta mode, and to the App Store in normal mode,
- * so a page that uses it doesn't change when the app launches.
+ * The site's main button. It leads to the beta, then to the App Store, so a page that uses it doesn't
+ * change when the app launches.
  */
 export const CtaButton = ({
   children,
@@ -67,7 +67,10 @@ export const CtaButton = ({
   </ButtonLink>
 );
 
-/** The black “Download on the App Store” button. For a Mac app, it says “Mac App Store”. */
+/**
+ * The black “Download on the App Store” button, or “Pre-order” in that phase. For a Mac app, it says
+ * “Mac App Store”.
+ */
 export const AppStoreButton = ({
   className = '',
   href = APP_STORE_LINK,
@@ -75,20 +78,21 @@ export const AppStoreButton = ({
 }: {
   className?: string;
   href?: string;
-  site: Pick<Site, 'app'>;
+  site: Pick<Site, 'app' | 'phase'>;
 }) => {
   const isMacOnly = site.app.platforms.every((platform) => platform === 'macOS');
   const store = isMacOnly ? 'Mac App Store' : 'App Store';
+  const action = site.phase === 'pre-order' ? 'Pre-order' : 'Download';
 
   return (
     <a
-      aria-label={`Download on the ${store}`}
+      aria-label={`${action} on the ${store}`}
       className={`inline-flex items-center gap-2 rounded-control bg-black px-3.5 py-2 text-white transition-colors hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/80 ${className}`}
       href={href}
     >
       <AppleIcon className="-mt-1 size-7" />
       <span className="flex flex-col items-start gap-0.5">
-        <span className="text-xs leading-none">Download on the</span>
+        <span className="text-xs leading-none">{action} on the</span>
         <span className="text-lg leading-none font-semibold tracking-tight">{store}</span>
       </span>
     </a>

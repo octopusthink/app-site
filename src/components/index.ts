@@ -30,6 +30,7 @@ export {
   ThemedImage,
   type ThemedImageProps,
 } from './images.tsx';
+export { InPhase } from './in-phase.tsx';
 export { LocalPrice } from './local-price.tsx';
 export { NewsletterSignup, type NewsletterSignupProps } from './newsletter-signup.tsx';
 export { NotFoundHelp } from './not-found-help.tsx';

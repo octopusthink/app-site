@@ -18,9 +18,17 @@ import { join, relative, sep } from 'node:path';
 import matter from 'gray-matter';
 import type { Root } from 'mdast';
 
+import { isSitePhase, SITE_PHASES } from '../phase.ts';
 import { isUnlisted, type Site } from '../site.ts';
 import { formatDate } from './format.ts';
-import { excerptOf, headingsOf, type PageHeading, parseMdx, simplifyMdx } from './markdown.ts';
+import {
+  excerptOf,
+  headingsOf,
+  type PageHeading,
+  parseMdx,
+  removeOtherPhases,
+  simplifyMdx,
+} from './markdown.ts';
 
 export const HELP_PATH = '/help';
 
@@ -165,6 +173,7 @@ const FIELDS: Record<string, FieldType> = {
   keywords: 'strings',
   order: 'number',
   parent: 'string',
+  phases: 'strings',
   published: 'boolean',
   related: 'strings',
   shortTitle: 'string',
@@ -187,6 +196,7 @@ type FrontMatter = {
   keywords?: string[];
   order?: number;
   parent?: string;
+  phases?: string[];
   published?: boolean;
   related?: string[];
   shortTitle?: string;
@@ -258,7 +268,7 @@ export const readContent = (
   const exceptHelp = { unlisted: site.unlisted.filter((path) => path !== HELP_PATH) };
   const issues: Issue[] = [];
   const pages = new Map<string, Page>();
-  // Every page's path, including the ones that aren't published, to tell a typo from a draft.
+  // Every page's path, including the ones that aren't published or in this phase, to tell a typo from a draft.
   const allPaths = new Set<string>();
 
   for (const absolutePath of listFiles(contentDir)) {
@@ -328,6 +338,7 @@ export const readContent = (
     let source: Root;
     try {
       source = parseMdx(body);
+      removeOtherPhases(source, site.phase);
     } catch (error) {
       const { place, reason } = error as {
         place?: { line?: number; start?: { line: number } };
@@ -339,6 +350,15 @@ export const readContent = (
         // Its own idea of the position doesn't count the front matter.
         message: `isn't valid MDX: ${String(reason ?? error).replace(/ \([\d:-]+\)$/, '')}`,
       });
+      continue;
+    }
+    const unknownPhase = frontMatter.phases?.find((phase) => !isSitePhase(phase));
+    if (unknownPhase !== undefined) {
+      report({
+        message: `has "${unknownPhase}" in its \`phases\`. They can be ${SITE_PHASES.join(', ')}.`,
+      });
+    }
+    if (frontMatter.phases && !frontMatter.phases.includes(site.phase)) {
       continue;
     }
     // A draft has to be valid even where it isn't shown, because the build still reads it.
@@ -415,7 +435,7 @@ const connectPages = (pages: Map<string, Page>, allPaths: Set<string>, issues: I
         report(page, `has the parent ${page.parent}, but there's no help page there.`);
         page.parent = null;
       } else if (!parent) {
-        // The parent isn't published, so the page is listed as a section of its own.
+        // The parent isn't published or in this phase, so the page is listed as a section of its own.
         page.parent = null;
       }
     } else {

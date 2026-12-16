@@ -10,7 +10,7 @@ Usage: npx ${packageJson.name} <command>
 
   new [folder]     Start a new site. Asks for whatever isn't given:
                      --name "Mic Drop"  --url https://getmicdrop.com
-                     --mode beta|normal
+                     --phase beta|pre-order|launched|normal
                      --beta-url https://testflight.apple.com/join/…
                      --app-store-url https://apps.apple.com/app/…
                      --platforms iOS,macOS  --tagline "…"  --description "…"
@@ -46,10 +46,10 @@ const { positionals, values } = (() => {
         help: { short: 'h', type: 'boolean' },
         icon: { type: 'string' },
         install: { type: 'boolean' },
-        mode: { type: 'string' },
         name: { type: 'string' },
         'package-manager': { type: 'string' },
         'package-spec': { type: 'string' },
+        phase: { type: 'string' },
         platforms: { type: 'string' },
         replace: { type: 'boolean' },
         tagline: { type: 'string' },

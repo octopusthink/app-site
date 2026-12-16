@@ -5,6 +5,7 @@ import { join, relative } from 'node:path';
 import * as pagefind from 'pagefind';
 
 import { readContent } from '../content/index.ts';
+import type { PhaseDates } from '../phase.ts';
 import { combineRedirects, parseRedirects, type RedirectRule } from '../redirects.ts';
 import { type Site, siteRedirects } from '../site.ts';
 import { findBrokenLinks, readWorkerPaths } from './links.ts';
@@ -128,7 +129,11 @@ const checkLimits = (root: string) => {
 
 export const build = async (root: string) => {
   const site = await loadSite(root);
-  log(`Building ${site.name} in ${site.mode} mode`);
+  // A date can pass while the site is being built. Everything from here on sticks to this phase.
+  process.env.SITE_PHASE = site.phase;
+  log(
+    `Building ${site.name} for the ${site.phase} phase${site.upcomingPhases.map((phase) => `, before ${phase} on ${site.phaseDates[phase as keyof PhaseDates]}`)[0] ?? ''}`,
+  );
   await runPackage(join(root, 'package.json'), 'next', 'dist/bin/next', ['build'], root);
   await resizeImages(root);
   await buildSearchIndex(root, site);

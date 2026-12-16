@@ -254,6 +254,70 @@ describe('the MDX plugin', () => {
   });
 });
 
+describe('phases', () => {
+  const launched = defineSite({ ...options, phase: 'launched' });
+  const readIn = (files: Record<string, string>, inSite = launched) =>
+    readContent(inSite, { root: makeFolder(files) });
+  const variants = `<InPhase phase="beta" site={site}>
+## How do I get it?
+
+On [TestFlight](/testflight).
+</InPhase>
+
+<InPhase phase={['launched', "normal"]} site={site}>
+## How do I get it?
+
+On the App Store.
+</InPhase>`;
+
+  it('decide which pages there are', () => {
+    const files = {
+      'content/help/buying.mdx': mdx('phases: [launched, normal]'),
+      'content/help/joining.mdx': mdx('phases: [beta]\nrelated: [help/buying]'),
+      'content/help/tags.mdx': mdx('related: [help/buying, help/joining]'),
+    };
+    const { content, issues } = readIn(files);
+    expect(issues).toEqual([]);
+    expect(content.pages.map(({ path }) => path)).toEqual(['/help/buying', '/help/tags']);
+    expect(content.mdx('/help/tags').related).toEqual(['/help/buying']);
+  });
+
+  it('decide which text a page has, for search, llms.txt and heading ids', () => {
+    const page = readIn({ 'content/help/a.mdx': mdx('', variants) }).content.mdx('/help/a');
+    expect(page.headings.map(({ id }) => id)).toEqual(['how-do-i-get-it']);
+    expect(page.description).toBe('On the App Store.');
+    expect(toPortableMarkdown(page.tree, launched)).not.toContain('TestFlight');
+  });
+
+  it('take the same text, and whole pages, out of what’s bundled', () => {
+    const bundle = (source: string) => {
+      const tree = parseMdx(source.split('---\n')[2] as string);
+      remarkAppSite({ drafts: true, site: launched })(tree, source);
+      return JSON.stringify(tree);
+    };
+    expect(bundle(mdx('', variants))).not.toContain('testflight');
+    expect(bundle(mdx('', variants))).toContain('"id":"how-do-i-get-it"');
+    expect(bundle(mdx('phases: [beta]'))).not.toContain('Some text');
+  });
+
+  it.each(['phase="lunched"', 'phase={phases}', 'phase={[]}', ''])(
+    'have to be written out, and exist: <InPhase %s>',
+    (attribute) => {
+      const { issues } = readIn({
+        'content/a.mdx': mdx('', `<InPhase ${attribute}>\nText.\n</InPhase>`),
+      });
+      expect(issues).toMatchObject([
+        { line: 6, message: expect.stringContaining('<InPhase> needs a `phase`') },
+      ]);
+    },
+  );
+
+  it('have to exist in front matter', () => {
+    const { issues } = readIn({ 'content/a.mdx': mdx('phases: [lunched]') });
+    expect(issues).toMatchObject([{ message: expect.stringContaining('"lunched"') }]);
+  });
+});
+
 describe('page dates', () => {
   it('skip commits that don’t count, and follow a file that moved', () => {
     const root = makeFolder({ 'old.mdx': 'One\nTwo\nThree\n' });

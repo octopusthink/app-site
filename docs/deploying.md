@@ -28,6 +28,16 @@ If the site is built from files outside its own folder, list them in its `packag
 "app-site": { "workflowPaths": ["Mic Drop/remote-config.json"] }
 ```
 
+### On the dates of a release
+
+For a site that [goes by the date](phases.md#going-by-the-date), the deploy workflow also runs five minutes after each phase starts, and again an hour later in case GitHub skips the first. It deploys what's on the default branch. If a check fails, the site stays as it was.
+
+- GitHub can start these runs late. If a launch has to be on time, run the workflow by hand when it's due: Actions → the deploy workflow → Run workflow.
+- Run `npx app-site actions` after changing a date. It also takes out dates that have passed. Until then they're harmless: they'd only deploy the site again a year later.
+- In a public repository, GitHub turns off scheduled runs after 60 days without any activity.
+
+### Other steps
+
 For steps the workflows don't have, add to the site's own `build`, `lint` and `typecheck` scripts, which they run.
 
 ## Setting up Cloudflare
@@ -66,7 +76,7 @@ Add them to `public/_redirects`, one to a line: `/old-page /new-page 301`. Use 3
 
 - The source is a path on the site. `*` matches anything, and `:splat` is what it matched.
 - Cloudflare follows a redirect even if there's a page at its source, so a page can't have the same URL as one.
-- The App Store and beta links [are added for you](modes.md#short-links).
+- The App Store and beta links [are added for you](phases.md#short-links).
 - `npm run dev` follows them too.
 
 ## Headers

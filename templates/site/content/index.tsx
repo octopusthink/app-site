@@ -55,7 +55,7 @@ export default function HomePage() {
         </ul>
       </Container>
 
-      {/* These go when `mode` is "normal" in src/lib/site.ts. */}
+      {/* These go when the beta is over: see `phase` in src/lib/site.ts. */}
       {site.isBeta && (
         <>
           <BetaSection
