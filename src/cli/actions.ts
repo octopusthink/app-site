@@ -29,11 +29,15 @@ const normalize = (content: string) => content.replace(/["']/g, '').replace(/\s+
 const checksum = (content: string) =>
   createHash('sha256').update(normalize(content)).digest('hex').slice(0, 16);
 
-const HEADER = /^# Made by @octopusthink\/app-site.*\n# .*\n# Checksum: (\w+)\n/;
+const HEADER = /^# Made by @octopusthink\/app-site.*\n(# .*)\n# Checksum: (\w+)\n/;
+
+// The header's second line. A workflow whose header says something else is updated, but not one
+// that only names an older version, so that a new version doesn't rewrite every workflow.
+const INSTRUCTION = `# run \`npx ${packageJson.name} actions\` to update it.`;
 
 const withHeader = (content: string) =>
   `# Made by ${packageJson.name} ${packageJson.version}. Edits here are lost when it's updated:
-# run \`npx @octopusthink/app-site actions\` to update it.
+${INSTRUCTION}
 # Checksum: ${checksum(content)}
 
 ${content}`;
@@ -53,8 +57,11 @@ const stateOf = (file: string, content: string, earlier: string[]): State => {
     return 'foreign';
   }
   const body = existing.slice(header[0].length);
-  if (checksum(body) !== header[1]) {
+  if (checksum(body) !== header[2]) {
     return 'edited';
+  }
+  if (header[1] !== INSTRUCTION) {
+    return 'outdated';
   }
   const matches = (other: string) => normalize(body) === normalize(other);
   if (matches(content)) {
