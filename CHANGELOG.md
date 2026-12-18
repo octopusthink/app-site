@@ -4,6 +4,12 @@ Notable changes to `@octopusthink/app-site`. The format follows [Keep a Changelo
 
 This file is written by `npm run changelog` from commit messages. Edit a released version's notes here if they need it: the script leaves them alone.
 
+## [0.2.1] - 2026-12-18
+
+### Fixed
+
+- `app-site actions` updates workflows whose header still says to run `npx app-site actions`, as sites made with 0.1.0 do. Nobody owns the package `app-site`, so the short name could run someone else's code. Run `npx @octopusthink/app-site actions` once in each of those sites to fix their headers ([#7](https://github.com/octopusthink/app-site/pull/7)).
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
@@ -36,5 +42,6 @@ The first release: the website kit that Octopus Think's app sites share, in one 
 - The `app-site` command, which starts a site, builds and checks it (including the phases still to come), makes its icons, and installs its GitHub Actions workflows and agent instructions. `app-site actions` schedules the deploy workflow for each phase's start.
 - Share images that fit text of any length: long words are broken up, and text that still doesn't fit is cut short with a warning.
 
+[0.2.1]: https://github.com/octopusthink/app-site/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/octopusthink/app-site/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/octopusthink/app-site/releases/tag/0.1.0
