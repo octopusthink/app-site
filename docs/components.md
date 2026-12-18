@@ -20,6 +20,7 @@ From `@octopusthink/app-site/components`. These work anywhere, including in clie
 | `<HelpSearch email>`, `<HelpSearchForm>`             | Search with results, and a box that leads to them                        |
 | `<NotFoundHelp>`                                     | A help search box, on a 404 page for a missing help page                 |
 | `<StructuredData data>`                              | Schema.org data for search engines                                       |
+| `<DevTools>`                                         | The [dev tools](phases.md#trying-another-phase), in `npm run dev`        |
 
 From `@octopusthink/app-site/server`, for server components only: `<HelpHome>` and the other [help components](help.md#a-different-layout), `getContent(site)` for every page on the site, and `pageMetadata()`.
 

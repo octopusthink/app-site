@@ -11,6 +11,7 @@ This package is what Octopus Think's app websites share. Read README.md for what
 - `src/server/`: the route, help pages, metadata and generated files. These read the file system.
 - `src/mdx/`: how Markdown is drawn, and the remark plugin for heading ids.
 - `src/next.ts`: the Next.js configuration.
+- `src/dev-tools/`: the dev server's side of the dev tools panel (`src/components/dev-tools.tsx`), which switches phase while `next dev` runs. `api.ts` is shared with the panel, so it's plain data.
 - `src/cli/`: the `app-site` command.
 - `styles/app-site.css`: the design tokens, dark mode and `.app-prose`.
 - `config/`: the Biome and TypeScript settings that sites extend.

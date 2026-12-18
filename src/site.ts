@@ -198,11 +198,8 @@ const parseRedirectUrl = (value: string, name: string): URL => {
 
 const isTestFlightUrl = (url: URL) => url.hostname === 'testflight.apple.com';
 
-// What `phase` is set to, unless the environment says otherwise. `withAppSite()` sets SITE_PHASE for
-// the whole build, so every page, and the code that browsers run, has the phase it started with.
-// Next.js only fills it in if it's written out like this.
-const phaseSetting = (setting: PhaseSetting): PhaseSetting => {
-  const override = process.env.SITE_PHASE;
+// What `phase` is set to, unless it's overridden.
+const phaseSetting = (setting: PhaseSetting, override: string | undefined): PhaseSetting => {
   const value = override || setting;
   if (value !== 'date-based' && !isSitePhase(value)) {
     const names = [...SITE_PHASES, 'date-based'].map((name) => `"${name}"`).join(', ');
@@ -220,7 +217,28 @@ export function defineSite(
   options: SiteOptions & { beta: NonNullable<SiteOptions['beta']> },
 ): Site & { beta: Beta };
 export function defineSite(options: SiteOptions): Site;
-export function defineSite(baseOptions: SiteOptions): Site {
+export function defineSite(options: SiteOptions): Site {
+  // `withAppSite()` sets SITE_PHASE for the whole build, so every page, and the code that browsers
+  // run, has the phase it started with. Next.js only fills it in if it's written out like this.
+  return resolveSite(options, process.env.SITE_PHASE);
+}
+
+// The options each site was made from, so the dev server can make it again for another phase.
+const siteOptions = new WeakMap<Site, SiteOptions>();
+
+/**
+ * A site as it is in another phase. For the dev tools, which switch phases while `next dev` runs.
+ * Throws if the site's configuration doesn't work in that phase.
+ */
+export const sitePhaseAs = (site: Site, phase: SitePhase): Site => {
+  const options = siteOptions.get(site);
+  if (!options) {
+    throw new Error('sitePhaseAs: the site has to be one that `defineSite()` made.');
+  }
+  return resolveSite(options, phase);
+};
+
+const resolveSite = (baseOptions: SiteOptions, override: string | undefined): Site => {
   const { phases = {} } = baseOptions;
   const phaseDates: PhaseDates = Object.fromEntries(
     SITE_PHASES.flatMap((name) => {
@@ -228,7 +246,11 @@ export function defineSite(baseOptions: SiteOptions): Site {
       return startsAt === undefined ? [] : [[name, startsAt]];
     }),
   );
-  const { phase, upcoming } = resolvePhase(phaseSetting(baseOptions.phase), phaseDates, Date.now());
+  const { phase, upcoming } = resolvePhase(
+    phaseSetting(baseOptions.phase, override),
+    phaseDates,
+    Date.now(),
+  );
   const { cta: phaseCta, ...phaseOptions }: PhaseOptions = phases[phase] ?? {};
   const options = { ...baseOptions, ...phaseOptions };
   const { app, beta } = options;
@@ -276,7 +298,7 @@ export function defineSite(baseOptions: SiteOptions): Site {
     normal: { ...DEFAULT_CTA, ...options.cta },
   }[phase];
 
-  return {
+  const site: Site = {
     app: { appStoreUrl: app.appStoreUrl ?? null, platforms: app.platforms },
     beta: beta
       ? {
@@ -312,7 +334,9 @@ export function defineSite(baseOptions: SiteOptions): Site {
     upcomingPhases: upcoming,
     url: options.url,
   };
-}
+  siteOptions.set(site, baseOptions);
+  return site;
+};
 
 export type Redirect = { destination: string; source: string; status: number };
 

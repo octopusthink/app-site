@@ -11,6 +11,7 @@ export {
   type SmartLinkProps,
 } from './button.tsx';
 export { Container, type ContainerProps } from './container.tsx';
+export { DevTools } from './dev-tools.tsx';
 export { Faq, type FaqItem } from './faq.tsx';
 export { HelpSearch } from './help-search.tsx';
 export { HelpSearchForm } from './help-search-form.tsx';
