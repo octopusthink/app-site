@@ -17,6 +17,6 @@ Pages are in `content/`, and the app's details are in `src/lib/site.ts`. Pushing
 
 ```bash
 {{updateCommand}} @octopusthink/app-site@latest
-npx app-site actions    # the GitHub Actions workflows
-npx app-site agents     # the instructions in AGENTS.md
+npx @octopusthink/app-site actions    # the GitHub Actions workflows
+npx @octopusthink/app-site agents     # the instructions in AGENTS.md
 ```

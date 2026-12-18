@@ -251,7 +251,7 @@ for (const [label, scenario] of Object.entries(scenarios)) {
     run('pnpm', ['install', '--frozen-lockfile'], repo);
     run('pnpm', ['exec', 'app-site', 'actions', '--check'], root);
   } else {
-    run('npx', ['app-site', 'actions', '--check'], root);
+    run('npx', [name, 'actions', '--check'], root);
   }
   after?.(root);
 }

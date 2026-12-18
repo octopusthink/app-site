@@ -185,6 +185,17 @@ const parseUrl = (value: string, name: string): URL => {
   }
 };
 
+// A redirect leads to these, and a space would end its destination early.
+const parseRedirectUrl = (value: string, name: string): URL => {
+  const url = parseUrl(value, name);
+  if (!/^https?:$/.test(url.protocol) || /\s/.test(value)) {
+    throw new Error(
+      `defineSite: \`${name}\` must be a web address without any spaces in it, but it's "${value}".`,
+    );
+  }
+  return url;
+};
+
 const isTestFlightUrl = (url: URL) => url.hostname === 'testflight.apple.com';
 
 // What `phase` is set to, unless the environment says otherwise. `withAppSite()` sets SITE_PHASE for
@@ -237,7 +248,7 @@ export function defineSite(baseOptions: SiteOptions): Site {
     throw new Error(`defineSite: a site in the "${onAppStore}" phase needs \`app.appStoreUrl\`.`);
   }
   if (app.appStoreUrl) {
-    parseUrl(app.appStoreUrl, 'app.appStoreUrl');
+    parseRedirectUrl(app.appStoreUrl, 'app.appStoreUrl');
   }
 
   const isBeta = phase === 'beta';
@@ -253,7 +264,9 @@ export function defineSite(baseOptions: SiteOptions): Site {
   const listed = (links: readonly SiteLink[] = []) =>
     links.filter(({ href }) => !isUnlisted({ unlisted }, href.replace(/[?#].*$/, '') || '/'));
 
-  const isTestFlight = beta ? isTestFlightUrl(parseUrl(beta.joinUrl, 'beta.joinUrl')) : false;
+  const isTestFlight = beta
+    ? isTestFlightUrl(parseRedirectUrl(beta.joinUrl, 'beta.joinUrl'))
+    : false;
 
   const betaLabel = beta?.label ?? 'Get beta access';
   const cta = {

@@ -32,7 +32,7 @@ Then set up the domain and secrets once: see [Deploying](docs/deploying.md#setti
 
 ## Commands
 
-Run these in a site’s folder, with `npx app-site`:
+Run these in a site’s folder, with `npx @octopusthink/app-site`. Use the full name: `app-site` alone isn't our package, so npm could download someone else's where ours isn't installed.
 
 | Command      | What it does                                                          |
 | ------------ | --------------------------------------------------------------------- |
@@ -47,8 +47,8 @@ Run these in a site’s folder, with `npx app-site`:
 
 ```bash
 npm install @octopusthink/app-site@latest
-npx app-site actions
-npx app-site agents
+npx @octopusthink/app-site actions
+npx @octopusthink/app-site agents
 ```
 
 ## Guides
@@ -69,12 +69,14 @@ npm test              # unit tests
 npm run test:e2e      # makes and builds real sites, in .e2e
 ```
 
-To try a change in a site before it’s released, run `npm pack` here, then `npm install ../octo-app-site/octopusthink-app-site-0.1.0.tgz` there.
+To try a change in a site before it’s released, run `npm pack` here, then `npm install ../app-site/octopusthink-app-site-0.1.0.tgz` there.
 
 ### Releasing
 
-npm only lets GitHub Actions publish a package that already exists, so the first version is published by hand: `npm login`, then `npm publish`. Don't tag that one. Then add a [trusted publisher](https://docs.npmjs.com/trusted-publishers) to the package on npm, for this repository, `release.yml` and the environment `npm`.
+npm only lets GitHub Actions publish a package that already exists, so the first version is published by hand: `npm login`, then `npm publish`. Don't tag that one. Then add a [trusted publisher](https://docs.npmjs.com/trusted-publishers) to the package on npm, for this repository, `release.yml` and the environment `npm`, and allow it to run `npm publish`. npm compares the repository with `repository.url` in `package.json`, so change both if it's renamed.
 
 After that, run `npm version patch|minor|major`, then `git push --follow-tags`, and GitHub Actions publishes it.
+
+Anyone who can push a tag can release, unless the `npm` environment in this repository's settings has required reviewers.
 
 [AGENTS.md](AGENTS.md) explains how the code is laid out.

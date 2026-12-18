@@ -9,7 +9,8 @@ import { packagePath } from './package-info.ts';
 const WORKER = 'worker/index.ts';
 
 // What a new site's wrangler.jsonc says before and after it has a Worker.
-const STATIC_COMMENT = /^ *\/\/ There's no Worker code:.*\n *\/\/ Run `app-site add-worker`.*\n/m;
+const STATIC_COMMENT =
+  /^ *\/\/ There's no Worker code:.*\n *\/\/ Run `(?:npx @octopusthink\/)?app-site add-worker`.*\n/m;
 const WORKER_COMMENT = `  // Cloudflare serves ./out directly, which is free, and only runs the Worker for
   // the URLs in \`run_worker_first\`.
 `;

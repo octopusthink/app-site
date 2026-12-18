@@ -136,6 +136,16 @@ describe('mistakes', () => {
     ['a URL without a scheme', { url: 'sundial.example' }, /must be a full URL/],
     ['a beta without a link to join', { beta: undefined, phase: 'beta' as const }, /beta.joinUrl/],
     ['a launched app without a store', { app: { platforms: ['iOS'] as const } }, /appStoreUrl/],
+    [
+      'a store URL with a space in it',
+      { app: { appStoreUrl: 'https://apps.apple.com/my app', platforms: ['iOS'] as const } },
+      /appStoreUrl` must be a web address without any spaces/,
+    ],
+    [
+      'a beta that isn’t on the web',
+      { beta: { joinUrl: 'javascript:alert(1)' } },
+      /joinUrl` must be a web address/,
+    ],
     ['a phase that doesn’t exist', { phase: 'live' as 'beta' }, /`phase` must be one of "beta"/],
     ['an unlisted page that isn’t a path', { unlisted: ['press'] }, /paths like/],
   ])('stops at %s', (_, change, message) => {

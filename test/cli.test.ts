@@ -102,6 +102,33 @@ describe('check', () => {
   });
 });
 
+describe('check, for pages that a redirect hides', () => {
+  const issuesIn = (redirects: string) =>
+    findIssues(
+      site,
+      makeFolder({
+        'content/download.mdx': mdx(),
+        'content/help/a.mdx': mdx(),
+        'public/_redirects': redirects,
+        'public/opengraph-image.png': '',
+        'src/mdx-components.tsx': '',
+      }),
+    ).map(({ file, message }) => `${file} ${message}`);
+
+  it('finds ones at the short links the build adds', () => {
+    expect(issuesIn('')).toEqual([
+      "content/download.mdx can't be reached, because the build redirects /download to https://apps.apple.com/app/id123. Give the page another URL.",
+    ]);
+  });
+
+  it('finds ones that the site’s own redirects cover, once each', () => {
+    expect(issuesIn('/download https://x.example\n/help/* https://x.example/:splat')).toEqual([
+      "public/_redirects redirects /download, but there's a page there, which nobody could reach.",
+      'public/_redirects redirects /help/*, which covers pages that nobody could reach: /help/a.',
+    ]);
+  });
+});
+
 describe('check, for things that are easy to miss', () => {
   const messages = (files: Record<string, string>) =>
     findIssues(site, makeFolder(files)).map(

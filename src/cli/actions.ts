@@ -33,7 +33,7 @@ const HEADER = /^# Made by @octopusthink\/app-site.*\n# .*\n# Checksum: (\w+)\n/
 
 const withHeader = (content: string) =>
   `# Made by ${packageJson.name} ${packageJson.version}. Edits here are lost when it's updated:
-# run \`npx app-site actions\` to update it.
+# run \`npx @octopusthink/app-site actions\` to update it.
 # Checksum: ${checksum(content)}
 
 ${content}`;
@@ -137,7 +137,7 @@ export const findScheduleIssue = (site: Site, root: string): Issue | null => {
     : {
         file: `.github/workflows/${deploy}`,
         message:
-          "doesn't deploy on the dates in src/lib/site.ts. Run `npx app-site actions` to update it.",
+          "doesn't deploy on the dates in src/lib/site.ts. Run `npx @octopusthink/app-site actions` to update it.",
         severity: 'error',
       };
 };

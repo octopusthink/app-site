@@ -572,7 +572,7 @@ export const createSite = async (options: NewOptions) => {
     `cd ${JSON.stringify(relative(process.cwd(), root) || '.').replace(/^"([\w./-]+)"$/, '$1')}`,
     `${packageManager} ${install.join(' ')}`,
     runScript('format'),
-    'npx app-site actions',
+    'npx @octopusthink/app-site actions',
   ];
   const list = (commands: string[]) => commands.map((command) => `  ${code(command)}`).join('\n');
 
@@ -595,7 +595,7 @@ export const createSite = async (options: NewOptions) => {
         `${(error as Error).message}\n\nThe site is ready, apart from its workflows. To add them, run:\n${list(
           [
             steps[0] as string,
-            `npx app-site actions${/--(force|replace)/.exec((error as Error).message)?.[0].replace(/^/, ' ') ?? ''}`,
+            `npx @octopusthink/app-site actions${/--(force|replace)/.exec((error as Error).message)?.[0].replace(/^/, ' ') ?? ''}`,
           ],
         )}`,
       );
