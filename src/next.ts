@@ -5,6 +5,8 @@ import createMDX from '@next/mdx';
 import type { NextConfig } from 'next';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
 
+import { DEV_TOOLS_PATH } from './dev-tools/api.ts';
+import { devToolsSite, startDevTools } from './dev-tools/server.ts';
 import { combineRedirects, parseRedirects } from './redirects.ts';
 import { type Site, siteRedirects } from './site.ts';
 
@@ -49,14 +51,32 @@ const devRedirects = (site: Site) => {
     }));
 };
 
+// Sends the dev tools panel's requests to the dev server's side of it, before the site's rewrites.
+const devRewrites =
+  (port: Promise<number>, own: NextConfig['rewrites']): NonNullable<NextConfig['rewrites']> =>
+  async () => {
+    const rewrites = (await own?.()) ?? [];
+    const {
+      afterFiles = [],
+      beforeFiles = [],
+      fallback = [],
+    } = Array.isArray(rewrites) ? { afterFiles: rewrites } : rewrites;
+    const devTools = { destination: `http://127.0.0.1:${await port}/`, source: DEV_TOOLS_PATH };
+    return { afterFiles, beforeFiles: [devTools, ...beforeFiles], fallback };
+  };
+
 /**
  * The Next.js configuration every site shares: a static export, MDX pages, and images resized at
  * build time. Anything in `config` is added on top.
  */
 export const withAppSite =
-  (site: Site, config: NextConfig = {}) =>
+  (configured: Site, config: NextConfig = {}) =>
   (phase: string): NextConfig => {
     const isDevelopment = phase === PHASE_DEVELOPMENT_SERVER;
+    // `next dev` shows the site in the phase the dev tools switched it to, if they have.
+    const root = process.cwd();
+    const site = isDevelopment ? devToolsSite(configured, root) : configured;
+    const devTools = isDevelopment ? startDevTools({ configured, root, site }) : undefined;
 
     const withMDX = createMDX({
       options: {
@@ -76,6 +96,7 @@ export const withAppSite =
         ? { redirects: async () => devRedirects(site) }
         : { output: 'export' as const }),
       ...config,
+      ...(devTools && { rewrites: devRewrites(devTools, config.rewrites) }),
       // Settings for next-image-export-optimizer, which `app-site build` runs after `next build`.
       env: {
         nextImageExportOptimizer_exportFolderName: 'generated-images',

@@ -55,7 +55,21 @@ The dates are also in `site.phaseDates`, for text like “Out on 28 December”.
 
 ## Trying another phase
 
-Set `SITE_PHASE` to see the site in a phase, whatever its configuration says. It works with every command:
+While `npm run dev` runs, click 🐙🛠️ in the bottom corner of any page to open the dev tools, and pick a phase. The dev server restarts in that phase, and the page reloads. It stays in that phase until you stop `npm run dev`, then goes back to the configured one. Phases the site can't be shown in, like one that needs `app.appStoreUrl` when there isn't one yet, say why.
+
+The dev tools are in the root layout, `src/app/layout.tsx`, and aren't part of the built site. If a site doesn't have them yet, add them at the end of `<body>`:
+
+```tsx
+import { DevTools } from "@octopusthink/app-site/components";
+
+// …
+<body className="flex min-h-screen flex-col">
+  {children}
+  <DevTools />
+</body>;
+```
+
+To choose the phase from the command line instead, set `SITE_PHASE`, whatever the configuration says. It works with every command:
 
 ```bash
 SITE_PHASE=launched npm run dev
@@ -64,7 +78,7 @@ SITE_PHASE=launched npm run preview
 
 It works with `npm run deploy` too, so only set it there if you mean to.
 
-The phase is fixed when a command starts, so restart `npm run dev` after changing `phase` or a date.
+The phase is fixed when a command starts, so restart `npm run dev` after changing `phase` or a date. The dev tools go over `SITE_PHASE` until `npm run dev` stops.
 
 ## What changes
 
