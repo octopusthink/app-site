@@ -4,26 +4,23 @@ Notable changes to `@octopusthink/app-site`. The format follows [Keep a Changelo
 
 This file is written by `npm run changelog` from commit messages. Edit a released version's notes here if they need it: the script leaves them alone.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-18
 
 ### Added
 
-- Add dev tools for switching phase while `next dev` runs ([#4](https://github.com/octopusthink/app-site/pull/4))
+- Dev tools for switching phase while `next dev` runs. A 🐙🛠️ button in the corner of every page opens a panel that switches the site's phase. The dev server saves the choice and restarts in it, and it lasts until `next dev` stops. Phases the site's configuration can't be shown in say why ([#4](https://github.com/octopusthink/app-site/pull/4)).
+- A changelog, and GitHub releases with each version's notes ([#5](https://github.com/octopusthink/app-site/pull/5)).
 
 ### Fixed
 
-- Fix problems found in a review of the package ([#3](https://github.com/octopusthink/app-site/pull/3))
-  - Use the repository's new name in package.json, which npm compares with the repository that publishes it.
-  - Say `npx @octopusthink/app-site` everywhere. Nobody owns the package `app-site`, so the short name could run someone else's code.
-  - Find redirects that loop or hide pages in `app-site check`.
-  - Only delete a workflow with `actions --replace` if every step in it is known to check, build or deploy the site.
-  - List a migration's own commits in .git-blame-ignore-revs, not its merge.
-  - Refuse store and beta links with spaces, empty `phases`, and commands named after an object's built-in properties.
-  - Don't run dependencies' install scripts in the job that publishes.
+Problems found in a review of the package ([#3](https://github.com/octopusthink/app-site/pull/3)):
 
-### Dependencies
-
-- Bump @types/node from 22.20.8 to 26.6.12 ([#2](https://github.com/octopusthink/app-site/pull/2))
+- The guides and messages say `npx @octopusthink/app-site` everywhere. Nobody owns the package `app-site`, so the short name could run someone else's code.
+- `app-site check` finds redirects that loop or hide pages.
+- `app-site actions --replace` only deletes a workflow if every step in it is known to check, build or deploy the site.
+- A migration's own commits are listed in `.git-blame-ignore-revs`, not its merge.
+- Store and beta links with spaces, empty `phases`, and commands named after an object's built-in properties are refused.
+- `package.json` uses the repository's new name, which npm compares with the repository that publishes it.
 
 ## [0.1.0] - 2026-12-16
 
@@ -39,5 +36,5 @@ The first release: the website kit that Octopus Think's app sites share, in one 
 - The `app-site` command, which starts a site, builds and checks it (including the phases still to come), makes its icons, and installs its GitHub Actions workflows and agent instructions. `app-site actions` schedules the deploy workflow for each phase's start.
 - Share images that fit text of any length: long words are broken up, and text that still doesn't fit is cut short with a warning.
 
-[Unreleased]: https://github.com/octopusthink/app-site/compare/0.1.0...HEAD
+[0.2.0]: https://github.com/octopusthink/app-site/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/octopusthink/app-site/releases/tag/0.1.0

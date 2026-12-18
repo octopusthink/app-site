@@ -1,6 +1,6 @@
 {
   "name": "@octopusthink/app-site",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The shared website kit for Octopus Think’s apps: help pages with search, a version for each phase of a release, Cloudflare deploys, and a command to start a new site.",
   "keywords": [
     "nextjs",
