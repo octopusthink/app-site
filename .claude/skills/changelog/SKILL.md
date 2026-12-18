@@ -22,7 +22,7 @@ Don't edit "Unreleased" by hand: the next run replaces it. Fix the wording once 
 
 ## Releasing a version
 
-`npm version patch|minor|major` runs `npm run version`, which puts the unreleased commits under the new version, dated today, and adds `CHANGELOG.md` to the version's commit. Before `git push --follow-tags`, read that section and edit it if it needs it with `git commit --amend` and `git tag -f <version>`. Pushing the tag publishes to npm, then makes the GitHub release from the section.
+`npm version patch|minor|major` runs `npm run version`, which puts the unreleased commits under the new version, dated today, and adds `CHANGELOG.md` to the version's commit. Before `git push --follow-tags`, read that section and edit it if it needs it with `git commit --amend`, then move the tag with `git tag -f -a <version> -m <version>`. Keep `-a`: `--follow-tags` only pushes annotated tags, like the one `npm version` makes, so a plain `git tag -f` leaves the tag behind. Pushing the tag publishes to npm, then makes the GitHub release from the section.
 
 ## A GitHub release by hand
 
