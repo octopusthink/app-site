@@ -267,6 +267,21 @@ describe('installActions', () => {
     expect(readFileSync(join(workflows, 'deploy.yml'), 'utf8')).toBe(older);
   });
 
+  it('updates a header that says to run the package by its short name', async () => {
+    const { root, workflows } = makeRepository('');
+    await installActions({ root });
+    const file = join(workflows, 'deploy.yml');
+    const current = readFileSync(file, 'utf8');
+    // What 0.1.0 wrote. Nobody owns the package `app-site`.
+    writeFileSync(
+      file,
+      current.replace('npx @octopusthink/app-site actions', 'npx app-site actions'),
+    );
+    expect(await installActions({ check: true, root })).toBe(false);
+    await installActions({ root });
+    expect(readFileSync(file, 'utf8')).toBe(current);
+  });
+
   describe('for a date-based site', () => {
     afterEach(() => vi.useRealTimers());
 
