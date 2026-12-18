@@ -75,7 +75,7 @@ To try a change in a site before it’s released, run `npm pack` here, then `npm
 
 npm only lets GitHub Actions publish a package that already exists, so the first version is published by hand: `npm login`, then `npm publish`. Don't tag that one. Then add a [trusted publisher](https://docs.npmjs.com/trusted-publishers) to the package on npm, for this repository, `release.yml` and the environment `npm`, and allow it to run `npm publish`. npm compares the repository with `repository.url` in `package.json`, so change both if it's renamed.
 
-After that, run `npm version patch|minor|major`, then `git push --follow-tags`, and GitHub Actions publishes it.
+After that, run `npm version patch|minor|major`, which also puts the unreleased changes in [CHANGELOG.md](CHANGELOG.md) under the new version. Read them, then `git push --follow-tags`, and GitHub Actions publishes it and makes a GitHub release with those notes. `npm run changelog` updates the changelog between releases.
 
 Anyone who can push a tag can release, unless the `npm` environment in this repository's settings has required reviewers.
 
