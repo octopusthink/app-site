@@ -50,6 +50,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "changelog": "node scripts/changelog.ts",
     "dev": "tsc -p tsconfig.build.json --watch",
     "format": "biome check --write .",
     "lint": "biome check .",
@@ -58,7 +59,8 @@
     "test": "vitest run",
     "test:e2e": "node test/e2e/run.ts",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "version": "node scripts/changelog.ts --next \"$npm_package_version\" && git add CHANGELOG.md"
   },
   "publishConfig": {
     "access": "public"

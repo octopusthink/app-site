@@ -18,6 +18,7 @@ This package is what Octopus Think's app websites share. Read README.md for what
 - `templates/site/`: a new site. `{{name}}` is filled in by `src/cli/new.ts`. `.mdx` files are copied as they are.
 - `templates/AGENTS.md`: the instructions each site gets. `templates/pinned-actions/`: the versions of the actions in sites' workflows.
 - `docs/`: guides, which are published in the package so that agents can read them from a site.
+- `scripts/changelog.ts`: writes `CHANGELOG.md` from commit messages. It isn't published. `.claude/skills/changelog/` says how to use it, and how to release.
 
 ## Rules
 
@@ -30,6 +31,7 @@ This package is what Octopus Think's app websites share. Read README.md for what
 - When behaviour changes, change its guide in `docs/` too, and `templates/AGENTS.md` if it changes what agents should do.
 - Messages from the command line say what's wrong, where, and what to do about it.
 - Use British spelling and the serial comma.
+- Write commit messages as conventional commits (`feat:`, `fix:`, `docs:` …). Their subjects become `CHANGELOG.md`'s entries, and a list in the body its sub-items.
 
 ## Before you finish
 
