@@ -4,7 +4,7 @@ The shared website kit for [Octopus Think](https://octopusthink.com)’s apps. I
 
 - **Help pages** with search, breadcrumbs, a table of contents and structured data
 - **A version for each phase of a release**: beta, pre-order, launched with an initial offer, and normal, chosen by hand or by date
-- **Pages from files**, in MDX or TSX, with metadata, link previews, a sitemap and `llms.txt`
+- **Pages from files**, in MDX or TSX, with metadata, link previews, localised versions, a sitemap and `llms.txt`
 - **Components** drawn with each site’s own colours and fonts: the header and footer, App Store buttons, newsletter sign-up, prices in local currencies, and a roadmap
 - **GitHub Actions** that check pull requests and deploy to Cloudflare’s free plan
 - **Instructions for AI coding agents**, and guides for everyone

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { completeMetadata, pageMetadata, rootMetadata } from '../src/server/metadata.ts';
+import {
+  completeMetadata,
+  languagesOf,
+  pageMetadata,
+  rootMetadata,
+} from '../src/server/metadata.ts';
 import { site } from './helpers.ts';
 
 const complete = (own: Parameters<typeof completeMetadata>[1], isUnlisted = false) =>
@@ -49,4 +54,32 @@ it('titles the home page with the tagline, and other pages with the name', () =>
     template: '%s · Sundial',
   });
   expect(pageMetadata(site, { path: '/a', title: 'A' }).openGraph?.title).toBe('A · Sundial');
+});
+
+describe('a page with localised versions', () => {
+  const languages = languagesOf([
+    { locale: null, path: '/press' },
+    { locale: 'en-GB', path: '/en-GB/press' },
+  ]);
+
+  it('links to each of them by its locale, and to the original as the default', () => {
+    expect(languages).toEqual({ 'en-GB': '/en-GB/press', 'x-default': '/press' });
+    expect(languagesOf([{ locale: null, path: '/press' }])).toBeUndefined();
+  });
+
+  it('says so in its metadata, with its own locale in its link preview', () => {
+    expect(
+      pageMetadata(site, { languages, locale: 'en-GB', path: '/en-GB/press', title: 'Press' }),
+    ).toMatchObject({
+      alternates: { canonical: '/en-GB/press', languages },
+      openGraph: { locale: 'en_GB' },
+    });
+    expect(
+      completeMetadata(
+        site,
+        { title: 'Press' },
+        { isUnlisted: false, languages, locale: null, path: '/press' },
+      ),
+    ).toMatchObject({ alternates: { canonical: '/press', languages } });
+  });
 });

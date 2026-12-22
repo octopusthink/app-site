@@ -3,7 +3,7 @@ import { renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { type MdxPage, readContent } from '../src/content/index.ts';
+import { listedPages, type MdxPage, readContent } from '../src/content/index.ts';
 import {
   excerptOf,
   headingsOf,
@@ -150,6 +150,106 @@ describe('the help pages', () => {
     });
     expect(issues).toEqual([]);
     expect(content.helpSections.map(({ path }) => path)).toEqual(['/help/b']);
+  });
+});
+
+describe('localised versions', () => {
+  it('come first in a URL by their locale, and know their original', () => {
+    const { content, issues } = read({
+      'content/help/index.tsx': '',
+      'content/help/index__localized/fr.tsx': '',
+      'content/index.tsx': '',
+      'content/index__localized/de.tsx': '',
+      'content/press.mdx': mdx('title: Press'),
+      'content/press__localized/_strings.tsx': '',
+      'content/press__localized/en-GB.mdx': mdx('title: Press (UK)'),
+      'content/press__localized/fr.tsx': '',
+    });
+    expect(issues).toEqual([]);
+    expect(content.pages.map(({ file, path }) => `${path} ${file}`)).toEqual([
+      '/ index',
+      '/de index__localized/de',
+      '/en-GB/press press__localized/en-GB',
+      '/fr/help help/index__localized/fr',
+      '/fr/press press__localized/fr',
+      '/help help/index',
+      '/press press',
+    ]);
+    const press = content.mdx('/press');
+    expect(press).toMatchObject({ locale: null, original: '/press' });
+    expect(content.get('/en-GB/press')).toMatchObject({ locale: 'en-GB', original: '/press' });
+    expect(content.versionsOf(press).map(({ path }) => path)).toEqual([
+      '/press',
+      '/en-GB/press',
+      '/fr/press',
+    ]);
+    expect(content.versionsOf(content.mdx('/en-GB/press'))).toEqual(content.versionsOf(press));
+  });
+
+  it('need an original, and a locale for a name', () => {
+    expect(
+      errorsIn({
+        'content/404__localized/fr.tsx': '',
+        'content/about.mdx': mdx(),
+        'content/contact.mdx': mdx(),
+        'content/contact__localized/en-gb.mdx': mdx(),
+        'content/about__localized/french.mdx': mdx(),
+        'content/about__localized/fr/more.mdx': mdx(),
+        'content/en-GB/about.mdx': mdx(),
+        'content/about__localized/en-GB.mdx': mdx(),
+        'content/typo__localized/fr.mdx': mdx(),
+      }),
+    ).toEqual([
+      "content/404__localized/fr.tsx is a version of the 404 page, which can't have localised versions.",
+      'content/about__localized/en-GB.mdx has the same URL as content/en-GB/about.mdx: /en-GB/about. Remove one of them.',
+      "content/about__localized/fr/more.mdx isn't named after a locale. Name each version in content/about__localized after its locale, like en-GB.mdx or fr.mdx.",
+      "content/about__localized/french.mdx isn't named after a locale. Name each version in content/about__localized after its locale, like en-GB.mdx or fr.mdx.",
+      'content/contact__localized/en-gb.mdx has to be named en-GB.mdx, which is how its locale is written.',
+      "content/typo__localized/fr.mdx is a localised version of content/typo, but there's no content/typo.mdx or .tsx. Add it, or rename content/typo__localized.",
+    ]);
+  });
+
+  it('are only on the site while their original is', () => {
+    const files = {
+      'content/news.mdx': mdx('published: false'),
+      'content/news__localized/fr.mdx': mdx(),
+      'content/beta.mdx': mdx('phases: [beta]'),
+      'content/beta__localized/fr.mdx': mdx(),
+    };
+    expect(read(files).content.pages).toEqual([]);
+    expect(read(files, true).content.pages.map(({ path }) => path)).toEqual(['/fr/news', '/news']);
+  });
+
+  it('of help pages have the help layout, but stay out of the navigation and search', () => {
+    const { content, issues } = read({
+      'content/help/using.mdx': mdx('title: Using it'),
+      'content/help/using/shortcuts.mdx': mdx('title: Shortcuts'),
+      'content/help/using/shortcuts__localized/fr.mdx': mdx('title: Raccourcis\nparent: help'),
+    });
+    expect(issues.map(({ message }) => message)).toEqual([
+      "has a `parent`, which a localised version can't have. It goes where its original does.",
+    ]);
+    const french = content.mdx('/fr/help/using/shortcuts');
+    expect(french).toMatchObject({ hidden: true, isHelp: true, parent: '/help/using' });
+    expect(content.isSearchable(french)).toBe(false);
+    expect(content.childrenOf(content.mdx('/help/using')).map(({ path }) => path)).toEqual([
+      '/help/using/shortcuts',
+    ]);
+    expect(content.ancestorsOf(french).map(({ path }) => path)).toEqual(['/help/using']);
+  });
+
+  it('are unlisted when their original is', () => {
+    const files = {
+      'content/press.mdx': mdx(),
+      'content/press__localized/fr.mdx': mdx(),
+    };
+    const unlisted = defineSite({ ...options, unlisted: ['/press'] });
+    const { content } = readContent(unlisted, { root: makeFolder(files) });
+    expect(listedPages(unlisted, content)).toEqual([]);
+    expect(listedPages(site, read(files).content).map(({ path }) => path)).toEqual([
+      '/fr/press',
+      '/press',
+    ]);
   });
 });
 

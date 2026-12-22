@@ -99,6 +99,16 @@ const checkPhases = (root: string) => {
     join(root, 'content/help/offer.mdx'),
     '---\ntitle: What’s the offer?\nphases: [launched]\n---\n\nEverything is free.\n',
   );
+  mkdirSync(join(root, 'content/privacy__localized'));
+  writeFileSync(
+    join(root, 'content/privacy__localized/en-GB.mdx'),
+    '---\ntitle: Privacy (UK)\n---\n\nWe collect nothing, in Britain too.\n',
+  );
+  mkdirSync(join(root, 'content/help/index__localized'));
+  writeFileSync(
+    join(root, 'content/help/index__localized/fr.tsx'),
+    'export const metadata = { title: "Aide" };\n\nexport default function Aide() {\n  return <p>Bonjour</p>;\n}\n',
+  );
   writeFileSync(
     join(root, 'src/components/phase-label.tsx'),
     '"use client";\n\nimport { site } from "@/lib/site";\n\nexport const PhaseLabel = () => <p>Phase: {site.phase}</p>;\n',
@@ -156,6 +166,22 @@ ${body}
     match(read(root, 'out/about.html'), new RegExp(`Phase: (<!-- -->)?${phase}<`));
     deepStrictEqual(read(root, 'out/about.html').includes('/help/offer'), isLaunched);
     deepStrictEqual(existsSync(join(root, 'out/help/offer.html')), isLaunched);
+    const british = read(root, 'out/en-GB/privacy.html');
+    match(british, /<html lang="en-GB" data-site-lang="en"/);
+    match(british, /in Britain too/);
+    match(
+      british,
+      /<link rel="alternate" hrefLang="x-default" href="https:\/\/test\.example\/privacy"\/>/i,
+    );
+    match(
+      read(root, 'out/privacy.html'),
+      /hrefLang="en-GB" href="https:\/\/test\.example\/en-GB\/privacy"/i,
+    );
+    match(read(root, 'out/fr/help.html'), /<title>Aide · /);
+    match(
+      read(root, 'out/sitemap.xml'),
+      /hreflang="en-GB"\s+href="https:\/\/test\.example\/en-GB\/privacy"/,
+    );
     const scripts = execFileSync('find', [join(root, 'out/_next'), '-name', '*.js'], {
       encoding: 'utf8',
     });

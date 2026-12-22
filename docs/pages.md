@@ -105,6 +105,27 @@ openGraph: { images: ["/images/press-share.png"] },
 
 For an image in a component, use `<OptimizedImage>`, or `<ThemedImage>` for one with a dark version, from `@octopusthink/app-site/components`. A plain `next/image` works, but always loads the full-size original.
 
+## Localised versions
+
+A page can have versions for other languages or regions. Put them in a folder named after the page's file, with `__localized` on the end, and name each after its locale. The locale comes first in its URL:
+
+| File                                   | URL             |
+| -------------------------------------- | --------------- |
+| `content/press.mdx`                    | `/press`        |
+| `content/press__localized/en-GB.mdx`   | `/en-GB/press`  |
+| `content/press__localized/fr.tsx`      | `/fr/press`     |
+| `content/index__localized/de.tsx`      | `/de`           |
+| `content/help/index__localized/fr.tsx` | `/fr/help`      |
+| `content/help/tags__localized/fr.mdx`  | `/fr/help/tags` |
+
+- A locale is written the standard way: `en-GB`, `fr`, `pt-BR`, `zh-Hant`. `app-site check` says if one isn't.
+- Each version is a page of its own, in MDX or TSX, whatever the original is. It needs its own front matter or `metadata`, with its own title. Its text isn't filled in from the original's, so a version can leave out a section or add one.
+- The original has to be there too, and a version is only on the site while its original is: when it's published, and in this phase. The 404 page can't have versions.
+- Search engines are told which pages are versions of each other, with `hreflang` links in each page and in the sitemap. The original is the one for everyone else. A version is unlisted when its original is.
+- A version's `<html>` has its language as its `lang`, in the built page and after moving between pages. Its header, footer, and anything else the layout draws, stay as they are.
+- A version of a help page has the help layout, with the same breadcrumbs as its original, but it isn't in the help navigation, search or `llms.txt`.
+- Files that start with `_` in the folder aren't pages, so `content/press__localized/_strings.ts` can hold what the versions share.
+
 ## Pages that aren't ready
 
 List a page in `unlisted` in `src/lib/site.ts`. It still works for anyone with the link, but it's left out of the sitemap, navigation, help search and `llms.txt`, and search engines are told to skip it. This covers the pages below its URL too: `/help` covers `/help/tags`. It doesn't cover pages that are only listed under it with `parent`. To hide pages only until the app launches, use `beta.unlisted`: see [phases.md](phases.md).

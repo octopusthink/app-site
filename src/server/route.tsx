@@ -1,12 +1,13 @@
 import type { MDXContent } from 'mdx/types';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 import { Container } from '../components/container.tsx';
+import { HtmlLang } from '../components/html-lang.tsx';
 import type { PageShellProps } from '../components/page-shell.tsx';
-import { getContent, type Page } from '../content/index.ts';
-import { isUnlisted, type Site } from '../site.ts';
+import { getContent, isPageUnlisted, type Page } from '../content/index.ts';
+import type { Site } from '../site.ts';
 import {
   HelpArticle,
   HelpStructuredData,
@@ -14,7 +15,7 @@ import {
   type PageLayoutProps,
   RelatedPages,
 } from './help.tsx';
-import { completeMetadata, pageMetadata } from './metadata.ts';
+import { completeMetadata, languagesOf, pageMetadata } from './metadata.ts';
 
 type MdxModule = { default: MDXContent };
 type TsxModule = { default: ComponentType; metadata?: Metadata };
@@ -44,6 +45,15 @@ export const ProseLayout = ({ children, page, site }: PageLayoutProps) => (
   </Container>
 );
 
+// The site's layout sets the language of every page, so a localised version says what its own is.
+// `app-site build` also writes it into the page's HTML.
+const InLocale = ({ children, page }: { children: ReactNode; page: Page }) => (
+  <>
+    {page.locale && <HtmlLang lang={page.locale} />}
+    {children}
+  </>
+);
+
 /**
  * The route that renders every page in ./content, for src/app/[[...slug]]/page.tsx.
  *
@@ -51,6 +61,8 @@ export const ProseLayout = ({ children, page, site }: PageLayoutProps) => (
  *   pages get the help layout.
  * - A TSX page works like a Next.js `page.tsx`: a default export, and an optional `metadata`
  *   export. It's rendered as it is, so it wraps itself in `PageShell`.
+ * - A localised version is rendered like any other page, with its locale as its language. It's
+ *   linked to the page's other versions with `hreflang`.
  */
 export const createContentRoute = ({
   HelpLayout = HelpArticle,
@@ -76,19 +88,31 @@ export const createContentRoute = ({
 
   const generateMetadata = async ({ params }: RouteProps): Promise<Metadata> => {
     const page = await findPage(params);
-    const unlisted = isUnlisted(site, page.path);
+    const unlisted = isPageUnlisted(site, page);
+    const languages = languagesOf(
+      getContent(site)
+        .versionsOf(page)
+        .filter((version) => !isPageUnlisted(site, version)),
+    );
+    const { locale, path } = page;
 
     if (page.extension === 'mdx') {
-      return { ...pageMetadata(site, page), ...(unlisted && { robots: { index: false } }) };
+      return {
+        ...pageMetadata(site, { ...page, languages }),
+        ...(unlisted && { robots: { index: false } }),
+      };
     }
     const { metadata = {} } = await loadTsx(page);
-    return completeMetadata(site, metadata, { isUnlisted: unlisted, path: page.path });
+    return completeMetadata(site, metadata, { isUnlisted: unlisted, languages, locale, path });
   };
 
   // biome-ignore lint/correctness/noComponentHookFactories: A site calls this once, as its route loads.
   const ContentPage = async ({ params }: RouteProps) => {
     const page = await findPage(params);
+    return <InLocale page={page}>{await renderPage(page)}</InLocale>;
+  };
 
+  const renderPage = async (page: Page) => {
     if (page.extension === 'tsx') {
       const { default: Page } = await loadTsx(page);
       return <Page />;

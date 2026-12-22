@@ -8,6 +8,7 @@ import { pageDates } from '../content/dates.ts';
 import { getContent, HELP_PATH, listedPages, type MdxPage } from '../content/index.ts';
 import { toPortableMarkdown } from '../content/markdown.ts';
 import { isUnlisted, type Site } from '../site.ts';
+import { languagesOf } from './metadata.ts';
 
 const urlOf = (site: Site, path: string) =>
   path === '/' ? site.url : site.url + path.split('/').map(encodeURIComponent).join('/');
@@ -15,15 +16,30 @@ const urlOf = (site: Site, path: string) =>
 const contentFile = ({ extension, file }: { extension: string; file: string }) =>
   `content/${file}.${extension}`;
 
-/** For src/app/sitemap.ts. Lists every page that isn't unlisted. */
-export const createSitemap = (site: Site) => (): MetadataRoute.Sitemap =>
-  listedPages(site, getContent(site)).map((page) => {
+/**
+ * For src/app/sitemap.ts. Lists every page that isn't unlisted, each with its localised versions.
+ */
+export const createSitemap = (site: Site) => (): MetadataRoute.Sitemap => {
+  const pages = listedPages(site, getContent(site));
+  const content = getContent(site);
+  return pages.map((page) => {
     const { lastCommitted } = pageDates(contentFile(page));
+    const languages = languagesOf(
+      content.versionsOf(page).filter((version) => pages.includes(version)),
+    );
     return {
       url: urlOf(site, page.path),
       ...(lastCommitted && { lastModified: lastCommitted }),
+      ...(languages && {
+        alternates: {
+          languages: Object.fromEntries(
+            Object.entries(languages).map(([locale, path]) => [locale, urlOf(site, path)]),
+          ),
+        },
+      }),
     };
   });
+};
 
 /** For src/app/robots.ts. */
 export const createRobots = (site: Site) => (): MetadataRoute.Robots => ({
