@@ -4,6 +4,23 @@ Notable changes to `@octopusthink/app-site`. The format follows [Keep a Changelo
 
 This file is written by `npm run changelog` from commit messages. Edit a released version's notes here if they need it: the script leaves them alone.
 
+## [0.3.0] - 2026-12-25
+
+### Added
+
+- Localised versions of pages. Put them in a folder named after the page's file, with `__localized` on the end: `content/press__localized/en-GB.mdx` is `/en-GB/press`. The [guide](https://github.com/octopusthink/app-site/blob/0.3.0/docs/pages.md#localised-versions) has the details ([#8](https://github.com/octopusthink/app-site/pull/8)).
+  - Versions can be MDX or TSX, whatever the original is. They're only on the site while their original is, and unlisted when it is.
+  - Pages and the sitemap link a page's versions to each other with `hreflang`. The original is the default.
+  - Each version has its own language as its `<html lang>`.
+  - Versions of help pages have the help layout, but aren't in the help navigation, search, or `llms.txt`.
+  - `app-site check` finds versions that have no original, or that aren't named after a locale.
+- Visitors are sent to the localised version that best suits their browser's languages, the first time they open a page that has versions ([#8](https://github.com/octopusthink/app-site/pull/8)).
+  - It's tried once. The cookie `app-site-locale-redirect-attempted` says so, and is only ever `true`: it says nothing about the visitor's language. If a site's privacy policy says what's stored, mention it there once the site has localised pages.
+  - Without cookies there's no redirect, so nobody is redirected repeatedly.
+  - Opening a localised version counts as the one attempt, and never redirects.
+
+Sites without localised pages work as they did, and don't set the cookie. Run `npx @octopusthink/app-site agents` after updating, to add this to a site's `AGENTS.md`.
+
 ## [0.2.1] - 2026-12-18
 
 ### Fixed
@@ -42,6 +59,7 @@ The first release: the website kit that Octopus Think's app sites share, in one 
 - The `app-site` command, which starts a site, builds and checks it (including the phases still to come), makes its icons, and installs its GitHub Actions workflows and agent instructions. `app-site actions` schedules the deploy workflow for each phase's start.
 - Share images that fit text of any length: long words are broken up, and text that still doesn't fit is cut short with a warning.
 
+[0.3.0]: https://github.com/octopusthink/app-site/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/octopusthink/app-site/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/octopusthink/app-site/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/octopusthink/app-site/releases/tag/0.1.0
