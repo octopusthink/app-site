@@ -5,6 +5,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 import { Container } from '../components/container.tsx';
 import { HtmlLang } from '../components/html-lang.tsx';
+import { LocaleRedirect } from '../components/locale-redirect.tsx';
 import type { PageShellProps } from '../components/page-shell.tsx';
 import { getContent, isPageUnlisted, type Page } from '../content/index.ts';
 import type { Site } from '../site.ts';
@@ -45,14 +46,29 @@ export const ProseLayout = ({ children, page, site }: PageLayoutProps) => (
   </Container>
 );
 
+// The versions of a page to tell visitors and search engines about.
+const listedVersions = (site: Site, page: Page) =>
+  getContent(site)
+    .versionsOf(page)
+    .filter((version) => !isPageUnlisted(site, version));
+
 // The site's layout sets the language of every page, so a localised version says what its own is.
-// `app-site build` also writes it into the page's HTML.
-const InLocale = ({ children, page }: { children: ReactNode; page: Page }) => (
-  <>
-    {page.locale && <HtmlLang lang={page.locale} />}
-    {children}
-  </>
-);
+// `app-site build` also writes it into the page's HTML. A visitor's first page
+// with versions can send them on to the one that suits them, unless its URL is already for a locale.
+const InLocale = ({ children, page, site }: { children: ReactNode; page: Page; site: Site }) => {
+  const versions = page.locale
+    ? []
+    : listedVersions(site, page).flatMap(({ locale, path }) => (locale ? [{ locale, path }] : []));
+  return (
+    <>
+      {(page.locale || versions.length > 0) && (
+        <LocaleRedirect key={page.path} versions={versions} />
+      )}
+      {page.locale && <HtmlLang lang={page.locale} />}
+      {children}
+    </>
+  );
+};
 
 /**
  * The route that renders every page in ./content, for src/app/[[...slug]]/page.tsx.
@@ -62,7 +78,8 @@ const InLocale = ({ children, page }: { children: ReactNode; page: Page }) => (
  * - A TSX page works like a Next.js `page.tsx`: a default export, and an optional `metadata`
  *   export. It's rendered as it is, so it wraps itself in `PageShell`.
  * - A localised version is rendered like any other page, with its locale as its language. It's
- *   linked to the page's other versions with `hreflang`.
+ *   linked to the page's other versions with `hreflang`, and the original redirects visitors to the
+ *   version in the language they prefer, once.
  */
 export const createContentRoute = ({
   HelpLayout = HelpArticle,
@@ -89,11 +106,7 @@ export const createContentRoute = ({
   const generateMetadata = async ({ params }: RouteProps): Promise<Metadata> => {
     const page = await findPage(params);
     const unlisted = isPageUnlisted(site, page);
-    const languages = languagesOf(
-      getContent(site)
-        .versionsOf(page)
-        .filter((version) => !isPageUnlisted(site, version)),
-    );
+    const languages = languagesOf(listedVersions(site, page));
     const { locale, path } = page;
 
     if (page.extension === 'mdx') {
@@ -109,7 +122,11 @@ export const createContentRoute = ({
   // biome-ignore lint/correctness/noComponentHookFactories: A site calls this once, as its route loads.
   const ContentPage = async ({ params }: RouteProps) => {
     const page = await findPage(params);
-    return <InLocale page={page}>{await renderPage(page)}</InLocale>;
+    return (
+      <InLocale page={page} site={site}>
+        {await renderPage(page)}
+      </InLocale>
+    );
   };
 
   const renderPage = async (page: Page) => {

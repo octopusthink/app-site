@@ -178,6 +178,13 @@ ${body}
       /hrefLang="en-GB" href="https:\/\/test\.example\/en-GB\/privacy"/i,
     );
     match(read(root, 'out/fr/help.html'), /<title>Aide · /);
+    // The original can send visitors to its versions. A version has nowhere to send them.
+    match(
+      read(root, 'out/privacy.html'),
+      /<script>[^<]*"path":"\/en-GB\/privacy"[^<]*location\.replace\(/,
+    );
+    match(british, /\[\],"app-site-locale-redirect-attempted"/);
+    doesNotMatch(read(root, 'out/index.html'), /app-site-locale-redirect-attempted/);
     match(
       read(root, 'out/sitemap.xml'),
       /hreflang="en-GB"\s+href="https:\/\/test\.example\/en-GB\/privacy"/,

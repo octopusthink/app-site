@@ -6,6 +6,7 @@ This package is what Octopus Think's app websites share. Read README.md for what
 
 - `src/index.ts`, `src/site.ts`: `defineSite()`. Plain data, with no React and no Node APIs, because client components, `next.config.ts` and the command line all import it.
 - `src/phase.ts`: which phase of its release a site is built for. It's worked out once, then passed to the rest of the build as `SITE_PHASE`.
+- `src/locale-redirect.ts`: which version of a page suits a visitor. Its functions are also put into pages as source code, so they can only use their arguments.
 - `src/content/`: reads `content/` into pages, and their MDX into Markdown.
 - `src/components/`: safe anywhere, including in client components. Never import `src/content/` from here.
 - `src/server/`: the route, help pages, metadata and generated files. These read the file system.

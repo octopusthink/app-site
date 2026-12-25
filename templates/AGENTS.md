@@ -15,7 +15,7 @@ Read the guide for a task before you start it. They're in the package's `docs` f
 
 ## Where things are
 
-- `content/`: every page. A file's path is its URL: `content/help/tags.mdx` is `/help/tags`. A page's localised versions are in a folder beside it: `content/press__localized/en-GB.mdx` is `/en-GB/press`.
+- `content/`: every page. A file's path is its URL: `content/help/tags.mdx` is `/help/tags`. A page's localised versions are in a folder beside it: `content/press__localized/en-GB.mdx` is `/en-GB/press`. A visitor is sent to the version that suits their browser's languages once, and a cookie stops it from happening again.
 - `src/lib/site.ts`: the app's name, links, release phase and prices. Change these here, and use `site` everywhere else.
 - `src/app/globals.css`: colours, fonts and corners, as design tokens.
 - `src/components/page-shell.tsx`: the header and footer around every page.
