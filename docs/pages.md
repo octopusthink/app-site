@@ -105,6 +105,50 @@ openGraph: { images: ["/images/press-share.png"] },
 
 For an image in a component, use `<OptimizedImage>`, or `<ThemedImage>` for one with a dark version, from `@octopusthink/app-site/components`. A plain `next/image` works, but always loads the full-size original.
 
+## Localised versions
+
+A page can have versions for other languages or regions. Put them in a folder named after the page's file, with `__localized` on the end, and name each after its locale. The locale comes first in its URL:
+
+| File                                   | URL             |
+| -------------------------------------- | --------------- |
+| `content/press.mdx`                    | `/press`        |
+| `content/press__localized/en-GB.mdx`   | `/en-GB/press`  |
+| `content/press__localized/fr.tsx`      | `/fr/press`     |
+| `content/index__localized/de.tsx`      | `/de`           |
+| `content/help/index__localized/fr.tsx` | `/fr/help`      |
+| `content/help/tags__localized/fr.mdx`  | `/fr/help/tags` |
+
+- A locale is written the standard way: `en-GB`, `fr`, `pt-BR`, `zh-Hant`. `app-site check` says if one isn't.
+- Each version is a page of its own, in MDX or TSX, whatever the original is. It needs its own front matter or `metadata`, with its own title. Its text isn't filled in from the original's, so a version can leave out a section or add one.
+- The original has to be there too, and a version is only on the site while its original is: when it's published, and in this phase. The 404 page can't have versions.
+- Search engines are told which pages are versions of each other, with `hreflang` links in each page and in the sitemap. The original is the one for everyone else. A version is unlisted when its original is.
+- A version's `<html>` has its language as its `lang`, in the built page and after moving between pages. Its header, footer, and anything else the layout draws, stay as they are.
+- Visitors are [sent to the version that suits them](#which-version-visitors-see), once.
+- A version of a help page has the help layout, with the same breadcrumbs as its original, but it isn't in the help navigation, search or `llms.txt`.
+- Files that start with `_` in the folder aren't pages, so `content/press__localized/_strings.ts` can hold what the versions share.
+
+### Which version visitors see
+
+The first time someone opens a page that has versions, like `/press`, they're sent to the one that best suits the languages their browser asks for, in their order. The first language that the page has decides it:
+
+| Their languages | The page has            | They see                                                    |
+| --------------- | ----------------------- | ----------------------------------------------------------- |
+| `fr-CA`, `en`   | `/press`, `fr`          | `/fr/press`. French comes first, wherever it's from         |
+| `ja`, `fr`      | `/press`, `fr`          | `/fr/press`, because there's no Japanese                    |
+| `en-US`, `fr`   | `/press`, `en-GB`, `fr` | `/press`, because `en` is closer to `en-US` than `en-GB` is |
+| `ja`            | `/press`, `fr`          | `/press`, the original, because nothing matches             |
+
+This happens once. After that only the URL decides which version they see, so an ordinary link is all it takes to switch language.
+
+- **A cookie says that it's been tried,** `app-site-locale-redirect-attempted=true`, for up to 400 days. Safari deletes it after seven days without a visit. It has nothing in it about the visitor's language. Mention it in the site's privacy policy if that says what's stored.
+- **Without cookies there's no redirect,** so nobody can be redirected again and again.
+- It counts as tried even if they're already on the best version, or none matches. Opening a localised version, like `/fr/press`, counts too, and never redirects.
+- The original's language is the `lang` of `<html>` in `src/app/layout.tsx`, so make sure it's right.
+- It never leads to an unlisted version.
+- The page does this itself, before it's drawn, since there's no server to. Without JavaScript, visitors stay on the original.
+
+To try it again in development, delete the cookie. Every site on `localhost` shares it.
+
 ## Pages that aren't ready
 
 List a page in `unlisted` in `src/lib/site.ts`. It still works for anyone with the link, but it's left out of the sitemap, navigation, help search and `llms.txt`, and search engines are told to skip it. This covers the pages below its URL too: `/help` covers `/help/tags`. It doesn't cover pages that are only listed under it with `parent`. To hide pages only until the app launches, use `beta.unlisted`: see [phases.md](phases.md).

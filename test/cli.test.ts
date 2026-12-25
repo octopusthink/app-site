@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { installAgentInstructions, updateInstructions } from '../src/cli/agents.ts';
+import { setHtmlLang } from '../src/cli/build.ts';
 import { findIssues } from '../src/cli/check.ts';
 import { makeIcons, makePlaceholderIcon } from '../src/cli/icons.ts';
 import { findBrokenLinks } from '../src/cli/links.ts';
@@ -387,4 +388,20 @@ it('fills in templates safely', () => {
     'name: "The \\"Best\\"", // The "Best"',
   );
   expect(() => fillTemplate('{{typo}}', {})).toThrow(/typo/);
+});
+
+describe('a localised version’s HTML', () => {
+  it('has its own language, and keeps the site’s for when someone leaves it', () => {
+    expect(
+      setHtmlLang('<!DOCTYPE html><html data-scroll-behavior="smooth" lang="en"><head>', 'en-GB'),
+    ).toBe(
+      '<!DOCTYPE html><html lang="en-GB" data-site-lang="en" data-scroll-behavior="smooth"><head>',
+    );
+    expect(setHtmlLang('<html><body lang="en">', 'fr')).toBe('<html lang="fr"><body lang="en">');
+  });
+
+  it('is the same when it’s set twice', () => {
+    const once = setHtmlLang('<html lang="en">', 'fr');
+    expect(setHtmlLang(once, 'fr')).toBe('<html lang="fr" data-site-lang="en">');
+  });
 });

@@ -6,7 +6,7 @@ Read the guide for a task before you start it. They're in the package's `docs` f
 
 | To…                                                     | Read            |
 | ------------------------------------------------------- | --------------- |
-| Add or edit a page, or an image on one                  | `pages.md`      |
+| Add or edit a page, an image on one, or a translation   | `pages.md`      |
 | Add, move or reword a help page                         | `help.md`       |
 | Change the beta, the main button, or the release phase  | `phases.md`     |
 | Change how the site looks, its icons, or a component    | `theming.md`    |
@@ -15,7 +15,7 @@ Read the guide for a task before you start it. They're in the package's `docs` f
 
 ## Where things are
 
-- `content/`: every page. A file's path is its URL: `content/help/tags.mdx` is `/help/tags`.
+- `content/`: every page. A file's path is its URL: `content/help/tags.mdx` is `/help/tags`. A page's localised versions are in a folder beside it: `content/press__localized/en-GB.mdx` is `/en-GB/press`. A visitor is sent to the version that suits their browser's languages once, and a cookie stops it from happening again.
 - `src/lib/site.ts`: the app's name, links, release phase and prices. Change these here, and use `site` everywhere else.
 - `src/app/globals.css`: colours, fonts and corners, as design tokens.
 - `src/components/page-shell.tsx`: the header and footer around every page.

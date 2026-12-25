@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import * as pagefind from 'pagefind';
 
-import { readContent } from '../content/index.ts';
+import { type Content, readContent } from '../content/index.ts';
+import { SITE_LANG_ATTRIBUTE } from '../html-lang.ts';
 import type { PhaseDates } from '../phase.ts';
 import { combineRedirects, parseRedirects, type RedirectRule } from '../redirects.ts';
 import { type Site, siteRedirects } from '../site.ts';
@@ -40,10 +41,35 @@ const resizeImages = async (root: string) => {
   await run(process.execPath, [join(main, '..', 'optimizeImages.js')], root);
 };
 
+/**
+ * Gives a page's `<html>` its own language, keeping the site's in an attribute. The site's layout
+ * draws `<html>` for every page, so it can't tell a localised version from its original.
+ */
+export const setHtmlLang = (html: string, lang: string): string =>
+  html.replace(/<html\b[^>]*>/i, (tag) => {
+    const siteLang =
+      new RegExp(`\\s${SITE_LANG_ATTRIBUTE}="([^"]*)"`, 'i').exec(tag)?.[1] ??
+      /\slang="([^"]*)"/i.exec(tag)?.[1];
+    const rest = tag
+      .replace(new RegExp(`\\s(lang|${SITE_LANG_ATTRIBUTE})="[^"]*"`, 'gi'), '')
+      .replace(/^<html/i, '')
+      .replace(/>$/, '');
+    return `<html lang="${lang}"${siteLang === undefined ? '' : ` ${SITE_LANG_ATTRIBUTE}="${siteLang}"`}${rest}>`;
+  });
+
+// Localised versions' pages, in each language. Static export writes /en-GB/press to en-GB/press.html.
+const writeLanguages = (root: string, content: Content) => {
+  for (const { locale, path } of content.pages) {
+    const file = join(root, 'out', `${path.slice(1)}.html`);
+    if (locale && existsSync(file)) {
+      writeFileSync(file, setHtmlLang(readFileSync(file, 'utf8'), locale));
+    }
+  }
+};
+
 // Search covers the help pages that aren't hidden. Without any, there's nothing to index, and
 // Pagefind would index every page instead.
-const buildSearchIndex = async (root: string, site: Site) => {
-  const { content } = readContent(site, { root });
+const buildSearchIndex = async (root: string, content: Content) => {
   const searchable = content.pages.filter((page) => content.isSearchable(page));
   if (searchable.length === 0) {
     return;
@@ -136,7 +162,9 @@ export const build = async (root: string) => {
   );
   await runPackage(join(root, 'package.json'), 'next', 'dist/bin/next', ['build'], root);
   await resizeImages(root);
-  await buildSearchIndex(root, site);
+  const { content } = readContent(site, { root });
+  writeLanguages(root, content);
+  await buildSearchIndex(root, content);
   const redirects = writeRedirects(root, site);
   checkLimits(root);
   checkLinks(root, site, redirects);

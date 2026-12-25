@@ -8,6 +8,13 @@
  *   content/help/getting-started.mdx ->  /help/getting-started
  *   content/404.tsx                  ->  the "not found" page for every unknown URL
  *
+ * A page can have localised versions, in a folder named after its file with `__localized` on the
+ * end. Each is named after its locale, which comes first in its URL:
+ *
+ *   content/press__localized/en-GB.mdx       ->  /en-GB/press
+ *   content/index__localized/fr.tsx          ->  /fr
+ *   content/help/index__localized/fr.tsx     ->  /fr/help
+ *
  * Files and folders starting with `_` aren't pages: use that for components shared between pages.
  *
  * MDX pages describe themselves in front matter. Every MDX page below /help is a help page: it
@@ -39,6 +46,10 @@ type BasePage = {
   path: string;
   /** The URL's segments. Empty for the home page. */
   slug: string[];
+  /** A localised version's locale, eg. `en-GB`. `null` for the page itself. */
+  locale: string | null;
+  /** The path of the page this is a version of. Its own path, unless it's a localised version. */
+  original: string;
 };
 
 /** A page that's a React component. It's described by its own `metadata` export. */
@@ -61,12 +72,15 @@ export type MdxPage = BasePage & {
   keywords: string[];
   /**
    * Help pages only: whether the page is left out of the navigation, search and llms.txt, because it
-   * says so or because it's unlisted.
+   * says so, because it's unlisted, or because it's a localised version.
    */
   hidden: boolean;
   /** Help pages only: lower comes first. Pages with the same order are sorted by title. */
   order: number;
-  /** Help pages only: the path of the page this one is listed under. `null` for a section. */
+  /**
+   * Help pages only: the path of the page this one is listed under. `null` for a section. A
+   * localised version has its original's, for its breadcrumbs, but isn't listed there.
+   */
   parent: string | null;
   /** Help pages only: the paths of the pages listed under this one, in order. */
   children: string[];
@@ -87,15 +101,26 @@ export type Issue = { file: string; line?: number; message: string; severity: 'e
 export class Content {
   readonly pages: readonly Page[];
   readonly #byPath: Map<string, Page>;
+  readonly #versions = new Map<string, Page[]>();
 
   constructor(pages: readonly Page[]) {
     // Home first, then alphabetical, so the sitemap is stable.
     this.pages = pages.toSorted((a, b) => a.path.localeCompare(b.path));
     this.#byPath = new Map(pages.map((page) => [page.path, page]));
+    for (const page of this.pages.toSorted((a, b) =>
+      (a.locale ?? '').localeCompare(b.locale ?? ''),
+    )) {
+      this.#versions.set(page.original, [...(this.#versions.get(page.original) ?? []), page]);
+    }
   }
 
   get(path: string): Page | undefined {
     return this.#byPath.get(path);
+  }
+
+  /** A page and its localised versions: the page itself first, then by locale. */
+  versionsOf(page: Page): readonly Page[] {
+    return this.#versions.get(page.original) ?? [page];
   }
 
   /** An MDX page, by its path. Throws if there isn't one. */
@@ -244,6 +269,27 @@ const readFrontMatter = (data: Record<string, unknown>, report: (issue: Problem)
 
 type Problem = { line?: number; message: string; severity?: Issue['severity'] };
 
+const LOCALIZED_SUFFIX = '__localized';
+
+const languageNames = new Intl.DisplayNames(['en'], { fallback: 'none', type: 'language' });
+
+// A locale as it's written in a URL, eg. `en-GB`, or `null` if it isn't one. Its language has to be
+// a real one: `press` is written like a language, but isn't one.
+const canonicalLocale = (name: string): string | null => {
+  try {
+    const [locale] = Intl.getCanonicalLocales(name);
+    return locale && languageNames.of(new Intl.Locale(locale).language) ? locale : null;
+  } catch {
+    return null;
+  }
+};
+
+const urlOfFile = (file: string) => {
+  const segments = file.split('/');
+  const slug = segments.at(-1) === 'index' ? segments.slice(0, -1) : segments;
+  return { path: `/${slug.join('/')}`, slug };
+};
+
 // Front matter can write a path with or without its first slash.
 const toPath = (value: string) => `/${value.replace(/^\/+|\/+$/g, '')}`;
 
@@ -271,8 +317,32 @@ export const readContent = (
   // Every page's path, including the ones that aren't published or in this phase, to tell a typo from a draft.
   const allPaths = new Set<string>();
 
-  for (const absolutePath of listFiles(contentDir)) {
+  const files = listFiles(contentDir).map((absolutePath) => {
     const name = relative(contentDir, absolutePath).split(sep).join('/');
+    const segments = name.slice(0, -4).split('/');
+    const folder = segments.findIndex((segment) => segment.endsWith(LOCALIZED_SUFFIX));
+    return {
+      absolutePath,
+      // The folder of the original's versions, and where this one is in it.
+      localized:
+        folder === -1
+          ? null
+          : {
+              name: segments.slice(folder + 1).join('/'),
+              original: [
+                ...segments.slice(0, folder),
+                (segments[folder] as string).slice(0, -LOCALIZED_SUFFIX.length),
+              ].join('/'),
+            },
+      name,
+    };
+  });
+  // Originals first, so that their versions can find them.
+  files.sort((a, b) => Number(Boolean(a.localized)) - Number(Boolean(b.localized)));
+  const originals = new Set(files.filter((entry) => !entry.localized).map(({ name }) => name));
+  const pagesByFile = new Map<string, Page>();
+
+  for (const { absolutePath, localized, name } of files) {
     const extension = name.endsWith('.mdx') ? 'mdx' : 'tsx';
     const file = name.slice(0, -4);
     const report = ({ severity = 'error', ...problem }: Problem) =>
@@ -285,8 +355,37 @@ export const readContent = (
       continue;
     }
 
-    const segments = file.split('/');
-    const slug = segments.at(-1) === 'index' ? segments.slice(0, -1) : segments;
+    let locale: string | null = null;
+    let original = urlOfFile(file);
+    if (localized) {
+      const folder = `content/${localized.original}${LOCALIZED_SUFFIX}`;
+      if (localized.original === '404') {
+        report({ message: "is a version of the 404 page, which can't have localised versions." });
+        continue;
+      }
+      if (!['mdx', 'tsx'].some((type) => originals.has(`${localized.original}.${type}`))) {
+        report({
+          message: `is a localised version of content/${localized.original}, but there's no content/${localized.original}.mdx or .tsx. Add it, or rename ${folder}.`,
+        });
+        continue;
+      }
+      locale = canonicalLocale(localized.name);
+      if (localized.name.includes('/') || !locale) {
+        report({
+          message: `isn't named after a locale. Name each version in ${folder} after its locale, like en-GB.${extension} or fr.${extension}.`,
+        });
+        continue;
+      }
+      if (locale !== localized.name) {
+        report({
+          message: `has to be named ${locale}.${extension}, which is how its locale is written.`,
+        });
+        continue;
+      }
+      original = urlOfFile(localized.original);
+    }
+
+    const slug = locale ? [locale, ...original.slug] : original.slug;
     const path = `/${slug.join('/')}`;
 
     const existing = pages.get(path);
@@ -304,8 +403,16 @@ export const readContent = (
     }
 
     allPaths.add(path);
-    const base = { file, path, slug };
-    const isHelp = path.startsWith(`${HELP_PATH}/`);
+    // A version is only on the site while its original is: published, and in this phase.
+    const isOnSite = !localized || pagesByFile.has(localized.original);
+    const addPage = (page: Page) => {
+      if (isOnSite) {
+        pages.set(path, page);
+        pagesByFile.set(file, page);
+      }
+    };
+    const base = { file, locale, original: original.path, path, slug };
+    const isHelp = original.path.startsWith(`${HELP_PATH}/`);
 
     if (extension === 'tsx') {
       if (isHelp) {
@@ -314,7 +421,7 @@ export const readContent = (
           severity: 'warning',
         });
       }
-      pages.set(path, { ...base, extension });
+      addPage({ ...base, extension });
       continue;
     }
 
@@ -378,7 +485,7 @@ export const readContent = (
     const tree = simplifyMdx(structuredClone(source), site);
     const title = frontMatter.title ?? file;
 
-    pages.set(path, {
+    addPage({
       ...base,
       children: [],
       description: frontMatter.description || excerptOf(tree),
@@ -389,7 +496,7 @@ export const readContent = (
         id,
         text: heading,
       })),
-      hidden: (frontMatter.hidden ?? false) || isUnlisted(exceptHelp, path),
+      hidden: (frontMatter.hidden ?? false) || locale !== null || isUnlisted(exceptHelp, path),
       isHelp,
       keywords: frontMatter.keywords ?? [],
       order: frontMatter.order ?? 0,
@@ -423,6 +530,19 @@ const connectPages = (pages: Map<string, Page>, allPaths: Set<string>, issues: I
       }
       return extension === 'mdx';
     });
+
+    if (page.locale) {
+      if (page.parent) {
+        issues.push({
+          file: `content/${page.file}.mdx`,
+          message:
+            "has a `parent`, which a localised version can't have. It goes where its original does.",
+          severity: 'warning',
+        });
+        page.parent = null;
+      }
+      continue;
+    }
 
     if (!page.isHelp) {
       if (page.parent) {
@@ -484,6 +604,15 @@ const connectPages = (pages: Map<string, Page>, allPaths: Set<string>, issues: I
       (pages.get(page.parent) as MdxPage).children.push(page.path);
     }
   }
+
+  // A localised version isn't listed in the help navigation, but its breadcrumbs lead to where its
+  // original is.
+  for (const page of mdxPages) {
+    const original = pages.get(page.original);
+    if (page.locale && page.isHelp && original?.extension === 'mdx') {
+      page.parent = original.parent;
+    }
+  }
 };
 
 export const formatIssue = ({ file, line, message }: Issue) =>
@@ -527,6 +656,10 @@ export const getContent = (site: Site): Content => {
   return content;
 };
 
+/** Whether a page is unlisted. A localised version is unlisted when its original is. */
+export const isPageUnlisted = (site: Pick<Site, 'unlisted'>, page: Page): boolean =>
+  isUnlisted(site, page.path) || isUnlisted(site, page.original);
+
 /** The pages to tell search engines about: every page that isn't unlisted. */
 export const listedPages = (site: Site, content: Content): Page[] =>
-  content.pages.filter((page) => !isUnlisted(site, page.path));
+  content.pages.filter((page) => !isPageUnlisted(site, page));

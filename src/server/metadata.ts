@@ -4,6 +4,10 @@ import type { Site } from '../site.ts';
 
 type PageMetadataOptions = {
   description?: string | null;
+  /** The page's other versions by locale, with `x-default` for the original. See `languagesOf()`. */
+  languages?: Record<string, string>;
+  /** The page's locale, if it's a localised version. */
+  locale?: string | null;
   /** The page's URL, eg. `/press`. */
   path: string;
   /** The page's title. The site's name is added to it, unless it's `absolute`. */
@@ -20,18 +24,19 @@ type PageMetadataOptions = {
  */
 export const pageMetadata = (
   site: Site,
-  { description, path, title }: PageMetadataOptions,
+  { description, languages, locale, path, title }: PageMetadataOptions,
 ): Metadata => {
   // Link previews don't get the layout's title template, so apply it here.
   const fullTitle = typeof title === 'string' ? `${title} · ${site.name}` : title.absolute;
   const socialDescription = description ?? site.socialDescription;
 
   return {
-    alternates: { canonical: path },
+    alternates: { canonical: path, ...(languages && { languages }) },
     description: description ?? site.description,
     openGraph: {
       description: socialDescription,
       images: [site.shareImage],
+      ...(locale && { locale: locale.replaceAll('-', '_') }),
       siteName: site.name,
       title: fullTitle,
       type: 'website',
@@ -47,6 +52,17 @@ export const pageMetadata = (
   };
 };
 
+/**
+ * The `hreflang` links between a page and its localised versions, by locale. The original is
+ * `x-default`, the version for everyone else. `undefined` if the page has no other versions.
+ */
+export const languagesOf = (
+  versions: readonly { locale: string | null; path: string }[],
+): Record<string, string> | undefined =>
+  versions.length > 1
+    ? Object.fromEntries(versions.map(({ locale, path }) => [locale ?? 'x-default', path]))
+    : undefined;
+
 const noIndex = (robots: Metadata['robots']): Metadata['robots'] =>
   typeof robots === 'string' ? `noindex, ${robots}` : { ...robots, index: false };
 
@@ -57,12 +73,19 @@ const noIndex = (robots: Metadata['robots']): Metadata['robots'] =>
 export const completeMetadata = (
   site: Site,
   own: Metadata,
-  { isUnlisted, path }: { isUnlisted: boolean; path: string },
+  {
+    isUnlisted,
+    languages,
+    locale,
+    path,
+  }: { isUnlisted: boolean } & Pick<PageMetadataOptions, 'languages' | 'locale' | 'path'>,
 ): Metadata => {
   const { description, openGraph, title, twitter } = own;
   const hasTitle = typeof title === 'string' || (title && 'absolute' in title && title.absolute);
   const base = pageMetadata(site, {
     description,
+    languages,
+    locale,
     path,
     title: hasTitle
       ? (title as string | { absolute: string })
